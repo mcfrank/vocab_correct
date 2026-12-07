@@ -1,0 +1,89 @@
+# Read the BabyView aggregate export into the tidy tables `make_stan_data()` expects.
+
+#' @param dir directory with child_lemma_counts.csv, other_lemma_counts.csv,
+#'   month_totals.csv (scripts/export_babyview_counts.py) and cdi_items.csv
+#'   (child_id, age_month, form, item_kind, item_definition, value)
+#' @param lexm output of `prep_lexicon()`
+#' @param forms data/childes_form_stem.csv
+#' @param overrides data-raw/cdi_item_overrides.csv
+#' @return list: months, cdi, child_counts, adult_counts, admins (raw scores)
+load_babyview <- function(dir, lexm, forms, overrides) {
+  mt <- read.csv(file.path(dir, "month_totals.csv"))
+  cc <- read.csv(file.path(dir, "child_lemma_counts.csv"))
+  oc <- read.csv(file.path(dir, "other_lemma_counts.csv"))
+  it <- read.csv(file.path(dir, "cdi_items.csv"))
+  it <- it[it$item_kind == "word", ]
+  it$produces <- as.integer(!is.na(it$value) & it$value == "produces")
+
+  # Item -> lemma for every item definition on either form; a lemma is produced if any
+  # of its items is.
+  defs <- data.frame(item_id = unique(it$item_definition),
+                     item_definition = unique(it$item_definition))
+  map <- map_items(defs, lexm$lemma[lexm$on_form], dominant_stem(forms), overrides)
+  map <- map[!is.na(map$lemma), c("item_definition", "lemma")]
+  cdi <- merge(it[c("child_id", "age_month", "item_definition", "produces")], map,
+               by = "item_definition")
+  cdi <- stats::aggregate(produces ~ child_id + age_month + lemma, cdi, max)
+
+  admins <- stats::aggregate(produces ~ child_id + age_month + form, it, sum)
+  names(admins)[4] <- "raw_score"
+  list(
+    months = data.frame(child_id = mt$child_id, age_month = mt$age_month,
+                        n_tokens = mt$n_child_lexicon),
+    cdi = cdi, child_counts = cc,
+    adult_counts = data.frame(child_id = oc$child_id, lemma = oc$lemma,
+                              n = oc$n_adult + oc$n_other),
+    admins = admins)
+}
+
+#' One row per child and lemma: adult count, child-labelled count, last CDI answer.
+#'
+#' Uses the same window as `make_stan_data()`: months from `min_age` to `max_gap` months
+#' after the child's last CDI. Adult counts cover all of the child's recordings.
+#'
+#' @param bv output of `load_babyview()`
+#' @param lexm output of `prep_lexicon()`
+#' @return data frame: child, last_cdi, lemma, group ("on-form, parent: yes",
+#'   "on-form, parent: no", "off-form"), A (adult tokens), K (child-labelled tokens)
+pair_table <- function(bv, lexm, min_age = 17, max_gap = 1) {
+  rows <- lapply(sort(unique(bv$cdi$child_id)), function(id) {
+    last <- max(bv$cdi$age_month[bv$cdi$child_id == id])
+    cc <- bv$child_counts[bv$child_counts$child_id == id & bv$child_counts$age_month >= min_age &
+                            bv$child_counts$age_month <= last + max_gap, ]
+    if (!nrow(cc)) return(NULL)
+    K <- as.numeric(tapply(cc$n, cc$lemma, sum)[lexm$lemma])
+    K[is.na(K)] <- 0
+    ac <- bv$adult_counts[bv$adult_counts$child_id == id, ]
+    A <- ac$n[match(lexm$lemma, ac$lemma)]
+    A[is.na(A)] <- 0
+    cd <- bv$cdi[bv$cdi$child_id == id & bv$cdi$age_month == last, ]
+    y <- cd$produces[match(lexm$lemma, cd$lemma)]
+    group <- ifelse(!lexm$on_form, "off-form",
+                    ifelse(y == 1, "on-form, parent: yes", "on-form, parent: no"))
+    data.frame(child = id, last_cdi = last, lemma = lexm$lemma, group, A, K)
+  })
+  d <- do.call(rbind, rows)
+  d[!is.na(d$group), ]
+}
+
+#' Share of off-form lemmas known, by rate mixing.
+#'
+#' Within a bin of adult count, child-labelled tokens per adult token are f for lemmas
+#' the child does not produce and f + r for lemmas the child does (both read off the
+#' on-form lemmas, using the parent's answer). Off-form lemmas show f + pi * r, so
+#' pi = (rate_off - rate_no) / (rate_yes - rate_no).
+#'
+#' @param d output of `pair_table()` with a factor column `bin`
+#' @return data frame per bin: the three rates, pi (unclipped), and off-form pairs
+rate_mixing <- function(d) {
+  rate <- function(g) {
+    x <- d[d$group == g, ]
+    tapply(x$K, x$bin, sum) / tapply(x$A, x$bin, sum)
+  }
+  out <- data.frame(bin = levels(d$bin), rate_no = as.numeric(rate("on-form, parent: no")),
+                    rate_yes = as.numeric(rate("on-form, parent: yes")),
+                    rate_off = as.numeric(rate("off-form")))
+  out$pi <- (out$rate_off - out$rate_no) / (out$rate_yes - out$rate_no)
+  out$n_off <- as.numeric(table(d$bin[d$group == "off-form"]))
+  out
+}

@@ -1,0 +1,130 @@
+# Data, initial values and summaries for stan/vocab_lemma.stan (word-level effects, MCMC).
+
+#' Ability at which the expected on-form count equals each score.
+#'
+#' @param delta_on on-form difficulties
+#' @param scores on-form lemma counts (not raw CDI item scores)
+score_abilities <- function(delta_on, scores) {
+  th <- seq(-12, 14, by = 0.01)
+  on <- vapply(th, function(t) sum(stats::plogis(t - delta_on)), 0)
+  stats::approx(on, th, scores)$y
+}
+
+#' Expected off-form lemmas known at each ability.
+#'
+#' @param keep logical or 0/1 vector: which off-form lemmas to count
+off_at <- function(th_score, delta_off, s_off, keep = TRUE) {
+  vapply(th_score, function(t) sum(stats::plogis((t - delta_off) / s_off) * keep), 0)
+}
+
+#' Indices of an evenly spaced sample across the frequency ranking.
+#'
+#' @param p probabilities of the lemmas to sample from
+#' @param n how many to keep (NULL or at least `length(p)`: all)
+sample_by_rank <- function(p, n = NULL) {
+  W <- length(p)
+  if (is.null(n) || n >= W) return(seq_len(W))
+  sort(order(-p)[floor((seq_len(n) - 0.5) * W / n) + 1])
+}
+
+#' Turn the output of `make_stan_data(..., other_months = )` into the data list for
+#' stan/vocab_lemma.stan.
+#'
+#' Off-form (child, lemma) pairs are split into those with no child-labelled token in the
+#' window (handled in closed form) and those with at least one.
+#'
+#' @param sd output of `make_stan_data()` with the rate-based fields
+#' @param n_top how many of the most frequent off-form lemmas to report separately
+#' @param scores on-form lemma counts at which to tabulate off-form vocabulary
+#' @param n_off keep only this many off-form lemmas, evenly spaced across the frequency
+#'   ranking (a small, fast version of the model for testing). The table then counts
+#'   only the lemmas kept; `off_keep` in the result says which they are.
+make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL) {
+  st <- sd$stan
+  lx <- sd$info$lexm[!sd$info$lexm$on_form, ]
+  keep_off <- sample_by_rank(lx$p, n_off)
+  I <- st$I; W <- length(keep_off)
+  by_child <- function(x) matrix(x, I, st$W_off, byrow = TRUE)[, keep_off, drop = FALSE]
+  K <- by_child(st$po_K)
+  zero <- lapply(seq_len(I), function(i) which(K[i, ] == 0))
+  pos <- lapply(seq_len(I), function(i) which(K[i, ] > 0))
+  ends <- function(l) cumsum(lengths(l))
+  starts <- function(l) ends(l) - lengths(l) + 1L
+  keep <- c("I", "Gmax", "G", "age", "N", "a0", "C", "J", "delta_on", "cls_on", "K_on",
+            "pA_on", "yk1", "yk0", "yu1", "yu0", "N0", "age0", "K0_on", "p0")
+  c(st[keep], list(
+    W = W, cls_off = lx$cls[keep_off], rar_off = (st$lp0 - lx$lp)[keep_off],
+    pA_off = by_child(st$po_pA),
+    nZ = sum(lengths(zero)), zs = starts(zero), ze = ends(zero), z_lem = unlist(zero),
+    nP = sum(lengths(pos)), ps = starts(pos), pe = ends(pos), p_lem = unlist(pos),
+    p_K = unlist(lapply(seq_len(I), function(i) K[i, pos[[i]]])),
+    K0_off = by_child(st$po_K0),
+    S = length(scores), th_score = score_abilities(st$delta_on, scores),
+    top = as.numeric(rank(-lx$p, ties.method = "first") <= n_top)[keep_off],
+    off_keep = keep_off))
+}
+
+#' Replace the estimated adult word probabilities in the data list by known ones.
+#'
+#' For simulated data only. The model treats each child's adult word probabilities as
+#' known, but they are estimated from that child's adult counts (`eb_adult_probs()`).
+#' Fitting with the true ones shows what the estimate costs.
+#'
+#' @param st output of `make_lemma_data()`
+#' @param sd the `make_stan_data()` output it was built from
+#' @param pA children x lemmas matrix with child ids and lemmas as dimnames
+#'   (`simulate_rates()$truth$pA`)
+use_true_pA <- function(st, sd, pA) {
+  lx <- sd$info$lexm
+  pA <- unname(pA[sd$info$kids, lx$lemma, drop = FALSE])
+  st$pA_on <- pA[, lx$on_form, drop = FALSE]
+  st$pA_off <- pA[, !lx$on_form, drop = FALSE][, st$off_keep, drop = FALSE]
+  st
+}
+
+#' Initial values: the same sensible point for every chain, with a little jitter.
+lemma_init <- function(st) function() {
+  j <- function(n, sd = 0.1) stats::rnorm(n, 0, sd)
+  list(
+    xi = -3 + j(st$I), kappa = 11 + j(st$I), a_off = 4 + j(st$C),
+    beta_off = 0.5 + abs(j(st$C)), tau_off = 1, z_off = j(st$W), s_off = 1,
+    f0 = -2 + j(1), f1 = 0.3, u = j(st$I), h_raw = j(2 * st$C - 1),
+    sigma_psi = 0.5, psi_raw_on = j(st$J), psi_raw_off = j(st$W),
+    r0 = -2 + j(1), r1 = 0, v = j(st$I), c_raw = j(st$C - 1), b = 1,
+    alpha_f = 1, alpha_r = 1, e0 = 0.02, e1 = 0.05)
+}
+
+LEMMA_SCALARS <- c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
+                   "alpha_r", "e0", "e1", "a_off", "beta_off", "h_raw", "c_raw")
+
+#' Sample from the model.
+#'
+#' @param mod model compiled with `stanc_options = list("O1")` (see the model's header)
+#' @param st output of `make_lemma_data()`
+sample_lemma <- function(mod, st, output_dir, seed = 1, chains = 4,
+                         warmup = 1000, sampling = 1000, adapt_delta = 0.9,
+                         max_treedepth = 10, refresh = 25) {
+  mod$sample(data = st, init = lemma_init(st), seed = seed, chains = chains,
+             parallel_chains = chains, iter_warmup = warmup,
+             iter_sampling = sampling, adapt_delta = adapt_delta,
+             max_treedepth = max_treedepth, refresh = refresh, output_dir = output_dir,
+             save_warmup = TRUE)   # so a long run's step size and tree depth can be watched
+}
+
+#' What to keep from a fit: scalar summaries with convergence diagnostics, the draws of
+#' the score-to-total table, posterior means of the word-level effects, and sampler
+#' diagnostics. Small enough to bring back from the cluster.
+summarise_lemma <- function(fit) {
+  sp <- posterior::as_draws_df(fit$sampler_diagnostics())
+  lemma_mean <- function(v) colMeans(posterior::as_draws_matrix(fit$draws(v)))
+  list(
+    scalars = fit$summary(LEMMA_SCALARS),
+    children = fit$summary(c("xi", "kappa", "u", "v")),
+    table = posterior::as_draws_matrix(fit$draws(c("off_tab", "top_tab"))),
+    table_summary = fit$summary(c("off_tab", "top_tab")),
+    z_off = lemma_mean("z_off"), psi_raw_on = lemma_mean("psi_raw_on"),
+    psi_raw_off = lemma_mean("psi_raw_off"),
+    diagnostics = fit$diagnostic_summary(quiet = TRUE),
+    leapfrog = tapply(sp$n_leapfrog__, sp$.chain, sum),
+    time = fit$time())
+}

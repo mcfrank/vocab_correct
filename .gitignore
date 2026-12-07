@@ -11,3 +11,19 @@
 # produced vignettes
 vignettes/*.html
 vignettes/*.pdf
+
+# Model fits and compiled Stan programs
+fits/
+stan/*
+!stan/*.stan
+
+# Restricted-source exports (BabyView aggregates) never go in the repo
+data/babyview/
+data/babyview_v2/
+data/babyview_v3/
+
+# Other people's unpublished manuscripts, and notes on them
+papers/
+docs/NOTES_private.md
+
+.DS_Store

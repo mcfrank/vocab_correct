@@ -1,0 +1,18 @@
+item_definition,lemmas,note
+french fries,fry,head noun; no other item maps to it
+peanut butter,peanut,butter is its own item
+potato chip,chip,potato is its own item
+thank you,thank,
+next to,next,
+on top of,top,
+a lot,lot,
+all gone,gone,
+owie/boo boo,owie;booboo,the automatic rule would also match 'boo'
+night night,nightnight,night is its own item
+babysitter's name,,proper name
+child's own name,,proper name
+pet's name,,proper name
+mommy*,mommy;mama;mom;mother;mummy;momma,asterisk item: whatever the family says
+daddy*,daddy;dada;dad;father;papa,asterisk item: whatever the family says
+grandma*,grandma;grandmother;granny;nana,asterisk item: whatever the family says
+grandpa*,grandpa;grandfather;granddad,asterisk item: whatever the family says

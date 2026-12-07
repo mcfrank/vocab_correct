@@ -1,0 +1,431 @@
+# Modelling decisions
+
+*Drafted with Claude Fable 5.2; not yet reviewed by a human. Each item is a choice the
+code makes that Mike has not explicitly signed off on unless marked "(Mike)".*
+
+## Estimand
+
+- **Total vocabulary = raw CDI score + off-form lemmas known**, where off-form lemmas are
+  counted within a fixed lexicon. The deliverable is a table from raw Words & Sentences
+  score to expected total. (Mike: bounded lexicon, no proper names, table first.)
+- **Lexicon** (`data/lexicon.csv`): lemmas in North American English CHILDES (childes-db
+  v1.4, target children under 48 months), spoken by someone other than the target child in
+  **at least 3 corpora**. That leaves 5,737 non-proper lemmas, of which 657 are on the
+  form and 5,080 are off it. The corpus filter is what bounds the lexicon; without it there
+  are 13,800 lemmas, many of them transcriber typos.
+- **Unit = lemma string, collapsed over part of speech.** "Drink" the noun and "drink" the
+  verb are one lemma, although the CDI lists them separately. Reason: transcripts will be
+  matched on lemma, and part-of-speech tags on automatic transcripts of child speech are
+  not reliable. Consequence: 28 lemmas are shared by two or more form items, and
+  inflected-form items ("is", "are", "was") all map to one lemma ("be").
+- **Proper names** are lemmas that childes-db tags as proper nouns more often than
+  anything else. This also removes days of the week and joined expressions CHILDES
+  transcribes as one word ("thankyou", "byebye"). Lemmas mapped from a form item stay
+  in regardless.
+- **Family variants**: "mommy\*", "daddy\*", "grandma\*", "grandpa\*" each cover their
+  common variants (mom, mama, mother ...), listed in `data-raw/cdi_item_overrides.csv`.
+- **Not decided**: whether baby-talk variants (doggie, horsie) and fillers (mhm, uhhuh,
+  oh) should count as words. They are in the lexicon now, as separate off-form lemmas.
+- 13 form items have no lemma (multi-word routines such as "so big!", and the three
+  name items). They count in the raw score but play no part in the transcript model.
+
+## Model (`stan/vocab_changepoint.stan`)
+
+- **Knowledge.** Each child-lemma pair has an onset time. P(onset by age t) =
+  logistic((theta_i(t) - delta_w) / s_w), theta_i(t) = xi_i + kappa_i log(t / 18): the
+  accelerating accumulator. Once known, always known.
+- **On-form lemmas**: delta fixed at the Wordbank fit (Thal sample, model M3), s = 1.
+  A lemma with several items takes the easiest item's difficulty. Three lemmas with no
+  fitted difficulty get the on-form median.
+- **Off-form lemmas**: delta = class intercept + beta_off x (log-frequency deficit), with
+  a scale s_off. There are no word-level random effects: s_off absorbs word-to-word and
+  child-by-word variation, which is all the table's expected value needs. Cost: the
+  model's own uncertainty will be too narrow, so intervals should come from resampling
+  children, not from the posterior alone.
+- **CDI answers** equal "onset has passed", with a false-alarm rate and a miss rate that
+  are estimated (so the estimand is the error-corrected checklist, not the raw one).
+- **Transcript evidence is binary**: was the lemma ever among the child-labelled tokens.
+  Counts and timing within the window are not used. This is robust to burstiness but
+  throws information away.
+- **Child-labelled tokens are a three-way mixture**: leaked adult speech, invented words,
+  and real child speech.
+  - Leak share by age: the pilot's estimate enters as a prior (logit-linear in age).
+  - Leaked tokens follow that child's own adult word distribution, shrunk toward the
+    pooled adult distribution (gamma-Poisson). Without shrinkage, leaked rare words were
+    mistaken for child vocabulary and the off-form count was biased up by 10-100%.
+  - Invented tokens follow p^eta over the lexicon, eta estimated. Fixing eta = 1 when
+    the truth was 0.8 inflated the off-form count up to fourfold at low scores.
+  - Real tokens are spread over known lemmas in proportion to p^b times a class factor
+    times a child-by-lemma gamma factor (some children love some words).
+- **Months used**: from 17 months to one month after the child's last CDI. Before 17
+  months the pilot found transcribed words to be at chance against the audio; beyond the
+  last CDI the child's ability is an extrapolation.
+- **Fitting so far is by optimisation** (penalised maximum likelihood, about 15 seconds).
+  No MCMC has been run.
+
+## Simulation (`R/simulate.R`)
+
+- Real: BabyView's 23 children, their administration ages and forms, monthly
+  child-labelled token counts, adult token totals; the lexicon and on-form difficulties.
+- Invented: everything about the children's knowledge and speech. In particular the true
+  size of the correction (about 1,100 off-form lemmas at a score of 550) is a guess,
+  loosely in line with Mayor & Plunkett.
+- The simulator is richer than the model on purpose: word-level off-form residuals,
+  normalisation over the lemmas a child actually knows, noisy adult counts.
+
+## Status after the first real data (2026-11-29)
+
+- **The export ran** (`scripts/export_babyview_counts.py` on ccn2): 23 children, 902k
+  child-labelled tokens, 95.5% of them lexicon lemmas. Only lexicon lemmas left the
+  cluster. Files are in `data/babyview/` (git-ignored).
+- **The Stan model's first real fit is not credible** (`scripts/06_fit_babyview.R`).
+  Rarer off-form lemmas came out easier, off-form knowledge barely depended on ability,
+  and the usage-heterogeneity parameter collapsed toward zero, which lets the model
+  assert knowledge with no detection consequences. Do not use `fits/babyview_fit.rds`.
+- **Why**: the model's production layer (real tokens spread over known lemmas by CHILDES
+  frequency) does not describe the data. What does: child-labelled tokens per *adult token
+  of the same lemma around that child*. That rate is about 0.05-0.07 for lemmas the parent
+  says the child does not produce and 0.12-0.21 for lemmas the parent says the child
+  does, and both are close to flat across adult frequency.
+- **First-look estimate** (`scripts/07_first_look.R`, no Stan): mixing those two rates,
+  the BabyView children produce about 170 off-form lemmas on average (child-bootstrap 95%
+  interval 73-408) against 297 on-form lemmas, a ratio of 0.57 (0.31-1.25). The share of
+  off-form lemmas produced rises from about zero for lemmas the adults said fewer than
+  10 times to about 0.8 for those said 200 or more times.
+- **What that estimate assumes**: the parent's answer is correct; at the same adult
+  count, off-form and on-form lemmas have the same false-token rate and the same
+  real-token rate; lemmas the adults never said are not produced (a lower bound). It is
+  an average over children with very different vocabulary sizes, not a score-to-total
+  curve.
+- **Pilot 2 finished the same day** (tolerance-principle repo): false child-labelled
+  tokens are not a fixed rate per adult token across age, and parent-reported verbs get
+  about twice the child-labelled tokens of unreported ones. Both agree with the above.
+- **Next**: rebuild the transcript layer around rates per adult token (counts, not
+  ever-detected), keep the accumulator for knowledge, and redo the recovery study with
+  contamination at the level the real data show.
+
+## Rate-based rebuild (2026-11-29, later the same day)
+
+- **`stan/vocab_rates.stan`** replaces the transcript layer: counts, not ever-detected;
+  exposure is the child's own adult count of the lemma; false and real tokens each have a
+  rate per adult token with an age trend, a child effect and their own heterogeneity;
+  class-specific frequency slopes for off-form difficulty; an "infant null" block (months
+  under 12, when every child-labelled token is false). `stan/vocab_changepoint.stan` is
+  superseded and kept only for reference.
+- **It is not yet a usable estimator.** In simulation (8 data sets,
+  `results/recovery_rates.csv` holds the latest variant) the off-form count depends
+  heavily on how lemma-specific false rates (the recogniser's favourite words) are handled:
+  - estimated freely from all the data: fitted / true = 0.71 at a score of 300, 0.53 at 500;
+  - fixed from the infant months alone (the current code): 2.2 at 300, 1.24 at 500.
+  The truth is bracketed, but a factor of three apart at mid scores.
+- **Real data, same two variants**: off-form lemmas at a score of 300 are 345 or 589 over
+  the whole lexicon, 139 or 254 among the 1,000 most frequent off-form lemmas. The
+  model-free first look gave about 170 at a mean score of 297.
+- **Fitting is by optimisation with thousands of lemma effects**, which is known to
+  misallocate variance. The next step is a full Bayesian fit (MCMC, Sherlock) with
+  lemma-level effects on both the false rate and difficulty, and a check of how infant
+  false rates carry over to later ages using on-form lemmas the parent says no to.
+- **Transcripts cannot see knowledge of rare lemmas** (adults say them fewer than about
+  10 times per child): a known word then yields almost no child tokens. Report the
+  1,000 most frequent off-form lemmas separately from the extrapolated tail.
+- **On-form difficulty and frequency** (Thal fit, lemma frequencies): r = -0.70 nouns,
+  -0.44 verbs, -0.32 adjectives, -0.49 function words, -0.07 other; -0.12 pooled. An
+  earlier note in this project's discussion (0.25 logits per e-fold) was wrong within class.
+
+## Word-level model, full Bayesian fit (2026-11-29, evening)
+
+(Mike: "Let's do the full Bayesian fit.")
+
+- **`stan/vocab_lemma.stan`** is the rate-based model with two word-level effects, both
+  with an estimated spread: each off-form lemma's difficulty (`tau_off`) and each lemma's
+  false-token rate (`sigma_psi`). `s_off` is now only the child-by-word spread. The
+  infant-only shortcut for false rates is gone; infant months stay in the likelihood.
+- **Difficulty is per lemma, not per frequency bin**: class intercept + class slope x
+  rarity + the lemma's own residual.
+- **Fitted by MCMC on Sherlock** (`sherlock/fit_lemma.slurm`, `scripts/10_fit_lemma.R`,
+  submitted with `sherlock/submit_lemma.sh`), 4 chains, one core each. Nothing about this
+  model runs on a laptop.
+- **The Stan code is whole-matrix arithmetic on purpose** (see the model's header). The
+  first version looped over lemmas inside `reduce_sum` and took 0.12 s per gradient on 6
+  cores; a 90-minute timing job did not finish 60 iterations. The rewrite takes 0.17 s on
+  one core and gives the same log density and gradients (checked on simulated data, 252
+  gradient evaluations, identical to the 8 digits printed). It changes two things at the
+  1e-12 level only: the last onset bin uses log(1 - F + 1e-12) rather than log1m(F).
+- **Sampling settings for the first runs** (run `v3a`): 500 warmup + 500 sampling
+  iterations per chain, adapt_delta 0.9, tree depth up to 10. Half the usual length,
+  chosen for cost. Lengthen if convergence is poor.
+- **Cost, measured on run `v3a`** (real data + 4 simulated data sets, 20 chains sharing
+  the lab node, jobs 54140589-54140601, started 2026-11-29 21:35-21:39): 0.27 s per
+  gradient per chain with the node shared (0.22 for the real data). The first 100
+  iterations, before the first metric update, run at full tree depth (about 1,000
+  gradients each) and take most of the time: 5.5 h for the real data, 7 h for the
+  simulated sets. After that the cost falls to 100-250 gradients per iteration and to
+  about 63 (depth 6, step size 0.05-0.06) by the end of warmup. Checked at 8.2 h: the real
+  fit was 40-200 iterations into sampling with no divergences there (12-14 per chain in
+  warmup); the simulated fits were at iterations 150-215. So a fit takes roughly 10-18 h,
+  not the 3 days first feared. Cost scales with the number of
+  children, so a 50-child fit as written is about twice that. If that is too slow, the
+  options are: fit only the most frequent off-form lemmas and extrapolate the rest from
+  the regression, a coarser onset grid for pairs with no tokens, or shorter chains.
+- **Watching a run**: warmup draws are saved, so step size and tree depth are columns 3-4
+  of `$SCRATCH/vocab-correct/v3a/<tag>_csv/*.csv` on Sherlock.
+- **When they finish**: copy `$SCRATCH/vocab-correct/v3a/*_summary.rds` to `fits/lemma/`
+  and run `Rscript scripts/11_lemma_results.R`. Scratch is purged after 90 days.
+- **Real data, run `v3a`** (23 children, finished 2026-11-30 after 10.9 h; table in
+  `results/lemma_table.csv`): off-form lemmas over the whole lexicon (5,080 off-form
+  lemmas) are 228 (90% interval 209-247) at 100 on-form lemmas, 533 (497-570) at 300,
+  949 (879-1,027) at 500 and 1,419 (1,299-1,547) at 600; among the 1,000 most frequent
+  off-form lemmas, 101, 214, 345 and 471. No divergences or tree-depth hits in sampling.
+  The table quantities, abilities (`xi`, `kappa`) and word-level parameters mixed well
+  (R-hat at most 1.006 for the table). The false-rate intercept `f0` and the child
+  false-rate effects `u` mixed slowly (R-hat 1.02-1.04, bulk ESS 120-170): the mean of
+  `u` trades off against `f0`. Longer chains or a sum-to-zero `u` would fix it.
+  **Not validated until the recovery fits are in.** The intervals are for the expected
+  count given the model; they do not include variation between children with the same
+  score, or model error.
+- **The table is computed inside the model** for each posterior draw: expected off-form
+  lemmas at the ability where the expected on-form count is 50 ... 630. Scores are on-form
+  *lemma* counts (657 lemmas), not raw CDI item scores (680 items); the conversion is not
+  done yet.
+- **Priors on the new spreads**: `tau_off` half-normal(0, 1.5), `sigma_psi` half-normal(0, 1).
+- **Not in the model**: a word-level effect on the real-token rate (a word said unusually
+  often once known). On-form lemmas could identify it; for off-form lemmas it would trade
+  off against difficulty. The simulator does not have it either, so the recovery study
+  does not test this.
+- **Data location**: the aggregate export (pseudonymised children, lemma counts, CDI
+  answers) was copied to Sherlock (`~/vocab-correct/data/babyview`) for these fits.
+
+## Rebuild with the November 2026 webCDI export (2026-11-30)
+
+- **What the export holds**: 34 children with a completed English CDI (33 in June) and 181
+  administrations (146 in June): 113 Words & Sentences, 68 Words & Gestures. It is not
+  the "nearly 50 children" hoped for; 17 of the 51 children with 2026.1 transcripts have
+  no CDI in it.
+- **Build** (`scripts/bv_cdi_items.R` locally, then `scripts/bv_build_tokens.py` and
+  `scripts/export_babyview_counts.py` on ccn2 in `/data2/mcfrank/vocab_correct/v2`; the
+  tolerance-principle work directory was not touched). No minimum word count. The 23
+  children of the first export keep their pseudonyms and their counts are identical in
+  the new export (checked row by row); new children are `bv25`-`bv31`.
+- **What came out** (`data/babyview_v2/`, git-ignored): **30 children**, 165
+  administrations (63 WG, 102 WS), 927k child-labelled tokens. All 34 CDI children have
+  transcripts, but 4 have no birth date in `demogs.csv`, so their recordings cannot be
+  given ages and they are dropped (one of them has more than 100k words). The 7 new
+  children have little transcript data: 10k-75k words from all speakers, 900-11,000
+  child-labelled lexicon tokens each, and 1-6 administrations. 17 of the 41 new
+  administrations belong to the original 23 children.
+- **Fit** (run `v3b`, job 54187972, submitted 2026-11-30; **cancelled** the same day in
+  favour of the 34-child run `v3c`, see the next section): same model file as `v3a`,
+  500 warmup + 1,000 sampling iterations (sampling is the cheap part, and `v3a` had low
+  effective sample sizes for `f0` and `u`). It runs from its own code copy,
+  `~/vocab-correct-v3b` on Sherlock, because the `v3a` recovery fits were still running
+  from `~/vocab-correct`. `LEMMA_DATA` selects the export directory.
+- **Open**: the 2 children who also have Spanish CDIs are in the data as English
+  learners. Mike confirmed (2026-11-30) that the 17 transcript children without a CDI in
+  the export have none anywhere else, so 34 is the ceiling for now.
+
+## Estimated birth dates for 4 children (2026-11-30, stopgap)
+
+Mike: estimate for now; he will add the real dates to `demogs.csv` later. When he does,
+rebuild without `--estimate-birth` and refit.
+
+- **Estimate** (`scripts/bv_build_tokens.py --estimate-birth`, functions `month_offset`
+  and `estimate_birth_day`, tested in `tests/test_build_tokens.py`): each administration
+  implies a birth date, completion date - (reported age in months + offset) months; a
+  child's estimate is the median over their administrations. The offset is the mean gap
+  between true age and webCDI's whole-month age over the 165 administrations of the 30
+  children with a known birth date: 0.27 months. Birth dates, estimated or not, stay in
+  memory on ccn2 and are not written anywhere.
+- **Accuracy**, from the same estimate applied to the 30 children whose date is known:
+  median absolute error 8.5 days, 90% within 28 days, worst 45 days, mean error 0.3 days.
+  This is worse than the "about half a month" first guessed. The error is mostly a
+  consistent per-child gap (sd of per-child median gaps 0.56 months) rather than noise
+  between administrations (sd 0.26 months within a child), so more administrations do
+  not help much.
+- **Data discrepancy this exposed**: for most children the webCDI age is 0.2-0.9 months
+  below the age implied by `demogs.csv`, as expected if webCDI reports completed months.
+  For about 3 of the 30, the webCDI age is consistently about a month *above* it (lowest
+  per-child median gap -1.2 months). Either the birth date typed into webCDI or the one
+  in `demogs.csv` is off for those children. Not resolved; it means their CDI ages and
+  transcript ages disagree by about a month in every export so far.
+- **What came out** (`data/babyview_v3/`, git-ignored; built in
+  `/data2/mcfrank/vocab_correct/v3`): **34 children**, 181 administrations (68 WG, 113
+  WS), 960k child-labelled tokens (917k in the lexicon). The 4 added children are
+  `bv13` (a pseudonym already in the tolerance-principle key), `bv32`, `bv33`, `bv34`:
+  2-5 administrations each, 1,200-16,900 child-labelled lexicon tokens, 2-6 recorded
+  months starting at 9-16 months of age. The rows of the other 30 children are identical
+  to `data/babyview_v2/` (checked for all four files).
+- **Fit** (run `v3c`, job 54204035, submitted 2026-11-30 11:55 PST): same model file and
+  settings as `v3b` (500 warmup + 1,000 sampling), from the code copy
+  `~/vocab-correct-v3c` on Sherlock. On Mike's instruction the 30-child fit `v3b` (job
+  54187972) was cancelled 2.5 h in and is not rerun; `v3c` replaces it.
+
+## Recovery fits and the 34-child fit (2026-12-01)
+
+**The model does not recover a known table. Neither real-data table should be used.**
+
+- **Recovery** (run `v3a`, four simulated data sets on the 23-child design, 500 warmup +
+  500 sampling; `results/recovery_lemma.csv`). Fitted / true off-form lemma count,
+  median over the four (range), and how many 90% intervals contain the truth:
+
+  | on-form lemmas | true off-form | fitted / true | covered |
+  |---|---|---|---|
+  | 50 | 8 | 3.3 (2.5-4.4) | 0 of 4 |
+  | 100 | 22 | 2.6 (2.0-2.9) | 0 of 4 |
+  | 200 | 68 | 1.8 (1.5-2.0) | 0 of 4 |
+  | 300 | 149 | 1.4 (1.3-1.7) | 0 of 4 |
+  | 400 | 290 | 1.2 (1.1-1.5) | 2 of 4 |
+  | 500 | 572 | 1.0 (0.9-1.3) | 3 of 4 |
+  | 600 | 1376 | 0.87 (0.70-1.09) | 2 of 4 |
+  | 630 | 2058 | 0.83 (0.65-1.02) | 1 of 4 |
+
+  The fitted table is too flat: too many off-form lemmas at low scores, too few at high
+  scores. The same holds for the top-1,000 column (2.8 at 50, 0.79 at 630).
+- **Where the bias sits**: `s_off` (child-by-word spread) is 1.7-2.1 in all four fits
+  against a true 1.3, with intervals that exclude the truth. Also off: `r1` (-0.3 to 0.0
+  against 0.1), `b` (0.90 against 0.95), `alpha_r` (0.85 against 0.6). Recovered well:
+  children's `xi`, `kappa` and `u` (correlations 0.96-1.00 with the truth, no bias),
+  `sigma_psi`, `f0`, `f1`, `e0`, `e1`.
+- **Sampler** in the simulated fits: no divergences or treedepth hits, but worst R-hat
+  1.06-1.12 (`h_raw`) and least ESS 26-121 with 500 sampling iterations. The table bias
+  is far larger than that noise.
+- **Leading explanation (not tested)**: the simulator makes child tokens from each
+  child's true adult word probabilities, while the model plugs in the smoothed estimate
+  from that child's adult counts (`eb_adult_probs`) as if it were exact. For rare lemmas
+  and small transcripts the estimate is poor, and the mismatch looks like extra
+  child-by-word variation, which `s_off` absorbs. The real data have the same feature, so
+  the real `s_off` of 2.3 is probably inflated the same way. Test: refit one simulated
+  data set giving the model the true probabilities.
+- **34-child fit** (run `v3c`, 14.9 h; `results/lemma_table_v3c.csv`, summary in
+  `fits/lemma_v3c/`): no divergences or treedepth hits; table R-hat at most 1.002; worst
+  scalar R-hat 1.013 (`f0`, ESS 152); `u` ESS at least 155. The table is 4% below the
+  23-child one at every score (512 off-form at 300 on-form, against 533), and the scalar
+  parameters barely move (`s_off` 2.32, `tau_off` 3.44, `r1` -0.61, `b` 0.66). It shares
+  the bias above.
+- `scripts/11_lemma_results.R` takes the table file name as a second argument so that
+  runs do not overwrite each other.
+
+## Diagnostic: recovery with the true adult word probabilities (2026-12-01)
+
+- **Run `v3d`** (jobs 54311476 and 54311477, submitted 2026-12-01 05:55 PST): simulated
+  data sets 1 and 2 again, identical data to `v3a` (checked by checksum for seed 1), same
+  model and sampler settings, but with `LEMMA_TRUE_PA=1`: the model is given each child's
+  true adult word probabilities (`use_true_pA()` in `R/fit_lemma.R`) instead of the
+  estimates. Code copy `~/vocab-correct-v3d`. Compare `s_off` and the table with `v3a`
+  `sim01` and `sim02` (`s_off` 1.72 and 2.06 there; truth 1.3).
+- **Reading the result**: if `s_off` comes back near 1.3 and the table is recovered, the
+  bias comes from treating the estimated probabilities as exact, and the model needs to
+  carry their uncertainty. If not, look next at the trade-off between the age trend of
+  the production rate (`r1`) and the slope of the curve.
+- **How poor the estimates are** (local check, simulated data set 1): for off-form
+  lemmas, log(estimate / truth) has sd 0.76 (5%-95%: -0.93 to 1.24), about the size of
+  the simulated child-to-child variation itself (0.7), so the estimate recovers almost
+  none of a child's own deviation for these lemmas. In the real 34-child data the fitted
+  between-child spread is larger (gamma shape 1.06, log-sd about 1.2, against 2.18 and
+  0.76 in the simulation), so if this is the cause the real bias is probably worse than
+  the simulated one.
+
+- **Result (collected 2026-12-07): a contributor, not the cause.** Both fits finished
+  cleanly (20.6 h and 18.9 h; no divergences; worst R-hat 1.05; least ESS 65).
+  Summaries in `fits/lemma_v3d/`, table rows in `results/recovery_lemma_v3d.csv`.
+
+  | | estimated probabilities (`v3a`) | true probabilities (`v3d`) | truth |
+  |---|---|---|---|
+  | `s_off`, data set 1 | 1.72 (1.52-1.95) | 1.49 (1.30-1.69) | 1.3 |
+  | `s_off`, data set 2 | 2.06 (1.82-2.31) | 1.87 (1.67-2.10) | 1.3 |
+  | fitted / true at 50, sets 1 and 2 | 3.49, 4.25 | 1.81, 2.87 | 1 |
+  | fitted / true at 200 | 2.02, 1.87 | 1.38, 1.47 | 1 |
+  | fitted / true at 400 | 1.47, 1.12 | 1.19, 0.98 | 1 |
+  | fitted / true at 630 | 1.02, 0.65 | 1.02, 0.67 | 1 |
+
+  The true probabilities remove about half of the excess at low scores and none of the
+  error at high scores. Other parameters are still off with the true probabilities:
+  `alpha_r` 0.84 and 0.91 (truth 0.6, intervals exclude it), `b` 0.93 and 0.92 (truth
+  0.95), `r1` -0.29 and 0.00 (truth 0.1), and the noun intercept `a_off[1]` 4.7 and 7.0
+  (truth 5.2). The two data sets disagree with each other by more than their intervals
+  allow, so the table is both biased and over-confident.
+- **Suspects not yet tested**: (1) the count likelihood for `K > 0` is a moment-matched
+  negative binomial while `K = 0` is exact, so the two do not sum to one; `alpha_r` being
+  wrong in every fit points here. (2) Off-form words are mostly unknown, so the data see
+  only the lower tail of each word's curve, and location (`a_off`), word spread
+  (`tau_off`) and child-by-word spread (`s_off`) may trade off with 23 children.
+- **Next**: a small test bed (a few hundred off-form lemmas, so a fit takes minutes to an
+  hour) to switch one suspect at a time, instead of more 20-hour fits.
+
+## Test bed (2026-12-07)
+
+- **What it is**: the same simulated data and model with only a sample of the off-form
+  lemmas. `LEMMA_N_OFF=500` keeps 500 of the 5,080, evenly spaced across the frequency
+  ranking (`sample_by_rank()`, `make_lemma_data(n_off = )`); all 657 on-form lemmas and
+  all children stay. The likelihood is a product over lemmas, so dropping lemmas only
+  drops data. The table then counts the 500 kept lemmas (true values at seed 1: 1, 2, 7,
+  15, 28, 56, 82, 133, 199), so read `s_off` and the scores from 200 up; the low scores
+  are too small to compare.
+- **Poisson switch**: `LEMMA_SIM_ALPHA=10000` simulates real tokens with no extra spread.
+  False tokens are already Poisson in the simulator, so the sum is Poisson and the
+  model's count formula is exact. With the true adult probabilities as well, nothing in
+  the model is then misspecified.
+- **First batch (run names `tb1_true`, `tb1_pois`)**: jobs 55063965 and 55063969,
+  submitted 13:41 PST, code copy `~/vocab-correct-tb1`, simulated data set 1, true adult
+  probabilities, 400 warmup + 400 sampling, 3 chains each. Only 6 cores were free on the
+  lab node (other jobs of Mike's hold 18), so the estimated-probability baseline and the
+  second data set were not submitted.
+- **How to read it**: `tb1_true` should reproduce the bias of the full-size fit (`s_off`
+  1.49 there). If `tb1_pois` then recovers `s_off` 1.3 and the table, the count formula
+  is the cause; if it does not, the problem is identification or the code.
+- **Toy check in R** (`scripts/12_toy_count_likelihood.R`): one unknown onset per child
+  and word, everything known except the difficulty intercept, the spread and the
+  real-token shape; maximum likelihood with the exact count distribution and with the
+  model's formula. Truth: intercept 5.2, spread 1.3, shape 0.6.
+
+  | seed | exact: intercept, spread, shape | model's formula |
+  |---|---|---|
+  | 1 | 5.08, 1.36, 0.51 | 5.75, 1.62, 0.76 |
+  | 2 | 4.82, 1.14, 0.54 | 5.53, 1.46, 0.78 |
+  | 3 | 6.17, 1.89, 1.73 | 6.26, 1.90, 1.84 |
+
+  In seeds 1 and 2 the model's formula moves all three the way the Stan fits are off
+  (shape 0.8-0.9, spread too large, intercept too high). Seed 3 is wrong under both and
+  is unexplained (possibly the optimiser; not rerun). The toy has many more pairs with
+  tokens (60%) than the real off-form lemmas.
+
+## One hand-checked child: the Speechome word births (2026-12-07)
+
+- **What**: the 679 word births of the Speechome child (Roy et al. 2015, 9-25 months;
+  `data-raw/speechome/`) mapped onto the lexicon with the same form-to-lemma rule as the
+  CDI items (`scripts/13_speechome_path.R`). 381 words are on-form, 259 off-form and 39
+  not in the lexicon (names, brands, days of the week); that is 363 on-form and 258
+  off-form lemmas. No parent report and no token counts are involved.
+- **Result** (`results/speechome_vs_table.csv`): off-form lemmas when the on-form count
+  reaches each score.
+
+  | on-form lemmas | Speechome child (age) | 34-child fit | simulation's assumed truth |
+  |---|---|---|---|
+  | 50 | 11 (15.8 mo) | 134 | 8 |
+  | 100 | 38 (16.8 mo) | 219 | 22 |
+  | 200 | 83 (18.4 mo) | 366 | 69 |
+  | 300 | 164 (19.3 mo) | 512 | 151 |
+
+  The real-data fit is 3 to 12 times above this child at these scores, the same
+  direction as the recovery bias and larger. The simulation's guessed parameters are
+  close to this child.
+- **Caveats**: one child. Mike (2026-12-07): undercounting is probably small, because
+  the transcripts were manual with strong coverage and the word births were hand-verified;
+  the density of recordings and transcripts went down after about 20 months. That fits
+  the list levelling off then (on-form lemmas 323 at 20 months, 362 at 23, 363 at 25), so
+  only the path up to about 19 months is used here.
+- **Use**: an outside check for any future table at low scores, not a calibration
+  target.
+
+## Speaker-error corrections in two drafts (read 2026-12-01)
+
+Notes on two unpublished drafts are kept out of this public repo, in
+`docs/NOTES_private.md` (git-ignored). Conclusion: their corrections work on summary
+measures, not items, and do not transfer to this model.
+
+## Things to check by hand
+
+- `data/cdi_item_lemma.csv`: the item-to-lemma map, especially multi-word items.
+- The top of the off-form list in `data/lexicon.csv` (okay, oh, yeah, one, right, know,
+  let, come ...): are these the words you expect to be missing from the form?
+- Whether CHILDES frequencies are the right reference for BabyView, whose lemmas come
+  from a different transcription and lemmatisation pipeline.

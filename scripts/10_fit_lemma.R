@@ -1,0 +1,87 @@
+# Fit the word-level model (stan/vocab_lemma.stan) by MCMC. Meant for Sherlock
+# (sherlock/fit_lemma.slurm); it is too heavy for a laptop.
+#
+#   Rscript scripts/10_fit_lemma.R sim <seed>    simulate BabyView-design data, fit, keep the truth
+#   Rscript scripts/10_fit_lemma.R real          fit the BabyView export
+#
+# Settings come from the environment: LEMMA_OUT (output directory, required),
+# LEMMA_CHAINS (4, one core each), LEMMA_WARMUP (1000), LEMMA_SAMPLING (1000),
+# LEMMA_ADAPT_DELTA (0.9), LEMMA_TREEDEPTH (10), LEMMA_DATA (the export directory,
+# default data/babyview). LEMMA_TRUE_PA=1 (simulated data only) gives the model each child's
+# true adult word probabilities instead of the estimates, as a diagnostic.
+# Test bed (docs/DECISIONS.md): LEMMA_N_OFF keeps that many off-form lemmas, so a fit is
+# several times faster; LEMMA_SIM_ALPHA (simulated data only) sets the gamma shape of the
+# simulated real tokens (0.6 by default; a large value makes them Poisson, and the
+# model's count likelihood is then exact).
+# Output: <LEMMA_OUT>/<tag>_summary.rds and the sampler CSVs in <LEMMA_OUT>/<tag>_csv/.
+
+suppressPackageStartupMessages(library(cmdstanr))
+for (f in c("lexicon.R", "simulate.R", "model_data.R", "babyview_data.R", "recover.R",
+            "fit_lemma.R")) {
+  source(file.path("R", f))
+}
+args <- commandArgs(trailingOnly = TRUE)
+what <- args[1]
+seed <- if (length(args) >= 2) as.integer(args[2]) else 1L
+env <- function(name, default) as.numeric(Sys.getenv(name, default))
+out <- Sys.getenv("LEMMA_OUT")
+bv_dir <- Sys.getenv("LEMMA_DATA", "data/babyview")
+stopifnot(what %in% c("sim", "real"), nzchar(out))
+tag <- if (what == "sim") sprintf("sim%02d", seed) else "real"
+csv_dir <- file.path(out, paste0(tag, "_csv"))
+dir.create(csv_dir, recursive = TRUE, showWarnings = FALSE)
+
+lexm <- prep_lexicon(read.csv("data/lexicon.csv"), read.csv("data/on_form_delta.csv"))
+n_off <- if (nzchar(Sys.getenv("LEMMA_N_OFF"))) as.integer(Sys.getenv("LEMMA_N_OFF")) else NULL
+prior <- c(rho0_mean = 0, rho0_sd = 1, rho1_mean = 0, rho1_sd = 1)   # unused by this model
+truth <- NULL
+if (what == "sim") {
+  par <- sim_params_rates()
+  if (nzchar(Sys.getenv("LEMMA_SIM_ALPHA"))) par$alpha <- as.numeric(Sys.getenv("LEMMA_SIM_ALPHA"))
+  cat("simulated real-token gamma shape:", par$alpha, "\n")
+  sim <- simulate_rates(load_design_rates(bv_dir), lexm, par, seed = seed)
+  sd <- make_stan_data(lexm, sim$months, sim$cdi, sim$child_counts, sim$adult_counts, prior,
+                       other_months = sim$other_months)
+  st <- make_lemma_data(sd, n_off = n_off)
+  if (Sys.getenv("LEMMA_TRUE_PA") == "1") {
+    st <- use_true_pA(st, sd, sim$truth$pA)
+    cat("using the true adult word probabilities\n")
+  }
+  d_true <- sim$truth$delta[!sd$info$lexm$on_form][st$off_keep]
+  truth <- list(par = par, children = sim$truth$children,
+                off_tab = off_at(st$th_score, d_true, par$s_off),
+                top_tab = off_at(st$th_score, d_true, par$s_off, st$top))
+} else {
+  bv <- load_babyview(bv_dir, lexm,
+                      read.csv("data/childes_form_stem.csv", na.strings = NULL),
+                      read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL))
+  mt <- read.csv(file.path(bv_dir, "month_totals.csv"))
+  other <- data.frame(child_id = mt$child_id, age_month = mt$age_month,
+                      n_tokens = mt$n_other_lexicon)
+  sd <- make_stan_data(lexm, bv$months, bv$cdi, bv$child_counts, bv$adult_counts, prior,
+                       other_months = other)
+  st <- make_lemma_data(sd, n_off = n_off)
+}
+
+mod <- cmdstan_model("stan/vocab_lemma.stan", stanc_options = list("O1"))
+fit <- sample_lemma(mod, st, csv_dir, seed = seed,
+                    chains = env("LEMMA_CHAINS", 4),
+                    warmup = env("LEMMA_WARMUP", 1000), sampling = env("LEMMA_SAMPLING", 1000),
+                    adapt_delta = env("LEMMA_ADAPT_DELTA", 0.9),
+                    max_treedepth = env("LEMMA_TREEDEPTH", 10))
+res <- c(summarise_lemma(fit), list(
+  tag = tag, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = SCORES,
+  lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
+  off_keep = st$off_keep,
+  dims = st[c("I", "J", "W", "nZ", "nP")]))
+saveRDS(res, file.path(out, paste0(tag, "_summary.rds")))
+
+cat("\n== ", tag, " ==\n", sep = "")
+print(unlist(res$dims))
+print(res$diagnostics)
+print(as.data.frame(res$scalars[c("variable", "median", "q5", "q95", "rhat", "ess_bulk")]),
+      digits = 3, row.names = FALSE)
+tab <- as.data.frame(res$table_summary[c("variable", "median", "q5", "q95", "rhat")])
+if (!is.null(truth)) tab$truth <- round(c(truth$off_tab, truth$top_tab))
+print(tab, digits = 4, row.names = FALSE)
+cat("seconds per chain:", round(res$time$chains$total), " leapfrog steps:", res$leapfrog, "\n")
