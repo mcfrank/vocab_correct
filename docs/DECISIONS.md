@@ -691,6 +691,14 @@ rebuild without `--estimate-birth` and refit.
     table (top-score intervals span 50 or more words).
   - Code copy for the sixteen-data-set and infant-speech fits: `~/vocab-correct-tb9`
     (9c7d13e), fits 55188836-55188956; summaries in `fits/lemma_tb9/`.
+- **Larger bed, full model (Mike, 2026-12-08: go ahead)**: 657 on-form / 500 off-form
+  lemmas, data with `alpha_f` = 2 and `alpha_r` = 0.6, true adult probabilities, thinned
+  sum, tree depth capped at 8, 2 chains, 400 + 400, `owners`, code copy
+  `~/vocab-correct-tb9`. Smoke test (55197030, 30 + 20 iterations): 173 ms a gradient
+  (23 ms on the small bed), 1.3 GB. Fits of data sets 1-4 submitted 13:44 PST
+  (55197885-55197894, run `tb10_gf_ffree`); a few hours each if they need about 40
+  steps a draw as on the small bed. The original model on this bed (data set 1, Poisson
+  false tokens) gave 119 / 56 at the middle score and 298 / 199 at the top.
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
