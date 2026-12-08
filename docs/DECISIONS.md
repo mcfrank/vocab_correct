@@ -540,8 +540,8 @@ rebuild without `--estimate-birth` and refit.
     None of the other 23 chains did this.
 - **Mike (2026-12-08)**: the spread on false tokens goes back in, given the
   infant-month check above.
-- **Summed-out model** (`stan/vocab_lemma_conv.stan`, 2026-12-08; written and tested
-  in R, **not yet compiled or run**):
+- **Summed-out model** (`stan/vocab_lemma_conv.stan`, 2026-12-08; design notes written
+  before any run, results in the next entry):
   - Likely cause of the poor sampling: most pairs with tokens have very few (median 3
     to 4), so their taste parameter is set by its prior, whose shape is `alpha_r`. A
     thousand or more such parameters tied to one hyperparameter is the standard funnel.
@@ -571,6 +571,94 @@ rebuild without `--estimate-birth` and refit.
     better diagnostics; (b) the same data with `cv_f` free, which should come out near
     0; (c) data simulated with `alpha_f` = 2, `cv_f` free; (d) those data with the
     false tokens held Poisson, to see what ignoring the spread costs.
+- **Summed-out model, results (2026-12-08)**. 60 / 120 bed, 2 chains, 400 + 400, true
+  adult word probabilities, `owners` partition (Mike: other projects have priority on
+  the lab node for now). Code copies `~/vocab-correct-tb7` (72bbb4d, full sum) and
+  `~/vocab-correct-tb8` (a22d05f, thinned sum); fits 55167954-55168038 and
+  55178352-55178404; summaries in `fits/lemma_tb7/`, `fits/lemma_tb8/`.
+  - **Implementation.** The first build looped over pairs and read single cells of
+    parameter-dependent matrices. Under `--O1` that moved every parameter out of the
+    fast memory layout and a gradient took 57 ms. The current build stacks each child's
+    pair terms in one matrix (rows = pair and split, columns = onsets) and takes one
+    `log_sum_exp` per pair block; only two small vectors stay in the slow layout. The
+    two builds give the same log density and summaries. Check the layout on the laptop
+    before deploying: `stanc --O1 --debug-mem-patterns` (this also catches syntax
+    errors; two compile jobs failed on errors it would have shown).
+  - **Thinned sum** for pairs with `thin_from` = 100 tokens or more: the 16 splits at
+    each end are kept and the middle is replaced by a midpoint rule on a grid even in
+    asin(sqrt(j / K)), spacing 0.375 / sqrt(K) (about 4 sqrt(K) terms). Error in one
+    pair's log probability against the full sum: median 1e-5, below 0.001 at shapes
+    (2, 0.6), up to 0.005 when both streams are Poisson (`tests/testthat/test-counts.R`).
+    On one node the log density at the starting point differed by 0.004 and 0.003
+    (of about -8,400), and a gradient took 23 ms against 48 ms. The four full-model
+    fits below agree with the full sum to the second decimal in `alpha_r`.
+    `LEMMA_THIN_FROM=1000000000` gives the full sum.
+  - **Run settings.** Newer `owners` nodes only (`-C "CPU_GEN:GEN|..."`; a gradient
+    took 75 ms on the oldest nodes) and tree depth capped at 8 (255 steps). The cap
+    bound once: one chain of the Poisson-false fit on data set 1 used 255 steps on
+    every iteration.
+  - **Full model** (data simulated with `alpha_f` = 2; both spreads free). Thinned
+    build; the full sum in brackets where it differs in the last digit shown.
+
+    | data set | `alpha_f` (truth 2) | `alpha_r` (truth 0.6) | `r0` (truth -1.90) | `s_off` (truth 1.3) | middle score | top score | E-BFMI | steps / draw | minutes |
+    |---|---|---|---|---|---|---|---|---|---|
+    | 1 | 2.07 (1.84-2.30) | 0.51 (0.35-0.68) [0.52] | -2.13 | 0.92 (0.44-1.79) | 26 / 14 | 65 (36-94) / 48 | 0.75, 0.68 | 31 | 20 [93] |
+    | 2 | 2.14 (1.93-2.39) | 0.44 (0.29-0.61) | -2.15 | 1.22 (0.52-2.68) | 26 / 12 | 65 (37-90) / 42 | 0.86, 0.86 | 31 | 21 [122] |
+    | 3 | 2.08 (1.87-2.30) | 0.46 (0.31-0.62) [0.45] | -2.24 | 0.87 (0.42-1.80) | 10 / 13 | 39 (13-76) / 49 | 0.94, 0.90 | 31 | 22 [98] |
+    | 4 | 1.90 (1.71-2.08) | 0.43 (0.30-0.64) | -2.10 | 1.09 (0.51-2.26) | 17 / 13 | 49 (20-88) / 48 | 0.99, 0.80 | 53 | 24 [115] |
+
+    The sampling problem is gone: E-BFMI 0.68-0.99 (it was 0.03-0.17), 31-53 steps a
+    draw (255), no divergences, worst R-hat 1.03. `alpha_f` is recovered. Minutes are
+    on different nodes and are not a clean comparison.
+  - **Open: `alpha_r` and `r0` come out low** in all four data sets (0.43-0.51 against
+    0.6; about -2.15 against -1.90), with the truth inside or at the edge of the
+    intervals. With Poisson false tokens (next table) `alpha_r` is 0.57-0.58; those
+    data sets have the same lemma difficulties but different children and counts (the
+    extra gamma draws shift the random stream after the first child), so the two sets
+    of four are not paired. Four data sets are weak evidence: under no bias all four
+    medians fall below the truth one time in 16, and each shortfall is 0.8-1.5
+    posterior sd on the log scale (2.4 combined). More data sets are needed before
+    calling it a bias. Cause not found. Untested guesses: real tokens
+    credited to false scatter, and the trade-off with off-form knowledge (`s_off` has
+    prior median 1 against a truth of 1.3).
+  - **Same data as the exact-count fits** (false tokens Poisson in data and model):
+
+    | data set | `alpha_r` | exact-count model | `r0` | `s_off` | top score | exact-count, top | E-BFMI |
+    |---|---|---|---|---|---|---|---|
+    | 1 | 0.58 (0.46-0.72) | 0.60 | -2.02 | 0.84 (0.44-1.49) | 40 (18-74) / 48 | 42 | 0.92, 0.77 |
+    | 2 | 0.57 (0.45-0.71) | 0.58 | -2.01 | 1.29 (0.59-2.41) | 32 (12-70) / 42 | 33 | 0.88, 0.91 |
+    | 3 | not in yet | 0.54 | | | | 56 | |
+    | 4 | 0.58 (0.46-0.72) | 0.60 | -2.08 | 1.38 (0.79-2.19) | 71 (47-95) / 48 | 71 | 0.79, 0.79 |
+
+    The two models give the same posterior and this one samples it properly. These fits
+    are slower than the full model (about 128 steps a draw) and `f0` mixes worst (R-hat
+    1.05-1.07, as few as 30-42 effective draws); data set 1 is the fit that hit the step cap
+    (R-hat up to 1.07, as few as 21 effective draws), so read it with care. Data set 3
+    of this set and data set 2 of the `cv_f`-free set below were preempted at 84% and
+    started over (55178359, 55178399).
+  - **Ignoring false-token scatter is costly** (data with `alpha_f` = 2, false tokens
+    held Poisson in the model): `alpha_r` 1.28 (1.13-1.43) and 1.24 (1.13-1.37), `r0`
+    -1.23 and -1.09, middle score 66 / 14 and 74 / 12, top score 100 (85-112) / 48 and
+    102 (92-110) / 42 (data sets 1 and 2). The model reads false scatter as real
+    words. Together with the infant-month check this settles that the spread stays in.
+  - **Prediction that failed**: on data with Poisson false tokens, `cv_f` free did not
+    go to 0. Data set 1: `alpha_f` 26.8 (21.8-33.0), a multiplier sd of 0.19, with
+    `alpha_r` 0.54 (0.40-0.72), `r0` -2.15, `s_off` 0.78 and top score 25 (9-61) / 48.
+    A possible cause, not tested: the simulator lets children produce real tokens in
+    the infant months, which the model treats as all false. From the true parameters
+    the expected real share of infant-month tokens is 1.0%, 0.6%, 3.2% and 1.5% in data
+    sets 1-4 (27% for one early talker in data set 3). The direct test is to simulate
+    without infant real speech and refit.
+  - **Not done**: the larger bed and the real data; the cost there (the thinned sum has
+    about 350,000 stacked rows for a simulated full lexicon against 760,000 for the
+    full sum); whether one persistent false multiplier per child and lemma fits better
+    than separate infant and window draws. The 60 / 120 bed still cannot settle the
+    table (top-score intervals span 50 or more words).
+  - **Running** (`~/vocab-correct-tb9`, 9c7d13e, fits 55188836-55188956): the full
+    model on 12 more data sets (seeds 5-16), for coverage over 16; the full model on
+    data sets 1-4 with the infant months' real tokens removed
+    (`LEMMA_SIM_INFANT_REAL=0`, every other count unchanged); and the Poisson-false,
+    `cv_f`-free fit on data sets 1-2 with the same removal.
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
