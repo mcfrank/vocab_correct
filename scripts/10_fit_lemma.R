@@ -16,6 +16,9 @@
 # model's count likelihood is then exact).
 # LEMMA_MODEL picks the Stan file: vocab_lemma (default) or vocab_lemma_pois (plain Poisson
 # counts); with the latter, LEMMA_FIX_S=1 fixes the off-form spread s_off at 1.
+# LEMMA_REUSE_CHAINS (for example "1,2") does not sample: it summarises those chains' CSVs
+# already in <LEMMA_OUT>/<tag>_csv, for a fit stopped with some chains finished. Give the
+# same data settings as the original run.
 # Output: <LEMMA_OUT>/<tag>_summary.rds and the sampler CSVs in <LEMMA_OUT>/<tag>_csv/.
 
 suppressPackageStartupMessages(library(cmdstanr))
@@ -72,15 +75,23 @@ model <- Sys.getenv("LEMMA_MODEL", "vocab_lemma")
 stopifnot(model %in% c("vocab_lemma", "vocab_lemma_pois"))
 st$fix_s <- as.integer(Sys.getenv("LEMMA_FIX_S", "0"))   # read by vocab_lemma_pois only
 cat("model:", model, " fix_s:", st$fix_s, "\n")
-mod <- cmdstan_model(file.path("stan", paste0(model, ".stan")), stanc_options = list("O1"))
-fit <- sample_lemma(mod, st, csv_dir, seed = seed,
-                    chains = env("LEMMA_CHAINS", 4),
-                    warmup = env("LEMMA_WARMUP", 1000), sampling = env("LEMMA_SAMPLING", 1000),
-                    adapt_delta = env("LEMMA_ADAPT_DELTA", 0.9),
-                    max_treedepth = env("LEMMA_TREEDEPTH", 10),
-                    pois = model == "vocab_lemma_pois")
+reuse <- Sys.getenv("LEMMA_REUSE_CHAINS")
+if (nzchar(reuse)) {
+  files <- sort(list.files(csv_dir, "\\.csv$", full.names = TRUE))
+  files <- files[as.integer(strsplit(reuse, ",")[[1]])]
+  cat("summarising existing chains:", basename(files), sep = "\n  ")
+  fit <- as_cmdstan_fit(files)
+} else {
+  mod <- cmdstan_model(file.path("stan", paste0(model, ".stan")), stanc_options = list("O1"))
+  fit <- sample_lemma(mod, st, csv_dir, seed = seed,
+                      chains = env("LEMMA_CHAINS", 4),
+                      warmup = env("LEMMA_WARMUP", 1000), sampling = env("LEMMA_SAMPLING", 1000),
+                      adapt_delta = env("LEMMA_ADAPT_DELTA", 0.9),
+                      max_treedepth = env("LEMMA_TREEDEPTH", 10),
+                      pois = model == "vocab_lemma_pois")
+}
 res <- c(summarise_lemma(fit), list(
-  tag = tag, model = model, fix_s = st$fix_s, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
+  tag = tag, reused_chains = reuse, model = model, fix_s = st$fix_s, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,
   dims = st[c("I", "J", "W", "nZ", "nP")]))
@@ -94,4 +105,4 @@ print(as.data.frame(res$scalars[c("variable", "median", "q5", "q95", "rhat", "es
 tab <- as.data.frame(res$table_summary[c("variable", "median", "q5", "q95", "rhat")])
 if (!is.null(truth)) tab$truth <- round(c(truth$off_tab, truth$top_tab))
 print(tab, digits = 4, row.names = FALSE)
-cat("seconds per chain:", round(res$time$chains$total), " leapfrog steps:", res$leapfrog, "\n")
+cat("seconds per chain:", if (is.null(res$time)) NA else round(res$time$chains$total), " leapfrog steps:", res$leapfrog, "\n")

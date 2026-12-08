@@ -145,5 +145,5 @@ summarise_lemma <- function(fit) {
     psi_raw_off = lemma_mean("psi_raw_off"),
     diagnostics = fit$diagnostic_summary(quiet = TRUE),
     leapfrog = tapply(sp$n_leapfrog__, sp$.chain, sum),
-    time = fit$time())
+    time = tryCatch(fit$time(), error = function(e) NULL))   # absent for some CSV-only fits
 }

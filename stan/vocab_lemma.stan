@@ -276,10 +276,10 @@ model {
       matrix[np, g1] M = log(Fm[ix,  : ] * Dq[1:g, 1:g1] + onesW[1:np] * last[g, 1:g1] + 1e-12)
                          + lgamma(Km + phi) - lgamma(phi) + phi .* log(phi)
                          - (phi + Km) .* log(phi + mu) + Km .* log(mu);
-      // log of the row sums of exp(M); mr is any shift that keeps exp() in range
-      vector[np] ma = M * first[1:g1];
-      vector[np] mb = M * last[g, 1:g1]';
-      vector[np] mr = 0.5 * (ma + mb) + 0.5 * sqrt(square(ma - mb) + 1);
+      // log of the row sums of exp(M). mr is a shift that keeps exp() in range: a smooth
+      // maximum over all onsets (the largest term can be at an onset in the middle)
+      vector[np] mr = M[ : , 1];
+      for (k in 2:g1) mr = 0.5 * (mr + M[ : , k]) + 0.5 * sqrt(square(mr - M[ : , k]) + 1);
       target += sum(log(exp(M - mr * onesG[1:g1]) * colG[1:g1])) + sum(mr);
     }
 
@@ -301,9 +301,8 @@ model {
                           .* (lgamma(Kn[i][ : , 1:g1] + phi) - lgamma(phi) + phi .* log(phi)
                               - (phi + Kn[i][ : , 1:g1]) .* log(phi + mu)
                               + Kn[i][ : , 1:g1] .* log(mu));
-      vector[J] ma = M * first[1:g1];
-      vector[J] mb = M * last[g, 1:g1]';
-      vector[J] mr = 0.5 * (ma + mb) + 0.5 * sqrt(square(ma - mb) + 1);
+      vector[J] mr = M[ : , 1];
+      for (k in 2:g1) mr = 0.5 * (mr + M[ : , k]) + 0.5 * sqrt(square(mr - M[ : , k]) + 1);
       target += sum(log(exp(M - mr * onesG[1:g1]) * colG[1:g1])) + sum(mr);
 
       // Infant null: every child-labelled token is false (negative binomial, shape alpha_f)
