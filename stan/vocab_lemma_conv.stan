@@ -32,13 +32,13 @@
 functions {
   // How many terms the sum over splits of K tokens gets: all K + 1, or E exact terms at
   // each end and midpoint nodes between (spacing cc / sqrt(K) in asin(sqrt(j / K))).
-  int n_rows(int K, int from, int E, real cc) {
+  int n_rows(int K, int from, int E, data real cc) {
     if (K < from) return K + 1;
     return 2 * E + to_int(ceil((asin(sqrt((K - E + 0.5) / K)) - asin(sqrt((E - 0.5) / K)))
                                * sqrt(K) / cc));
   }
   // The terms: real tokens j, false tokens K - j, log weight (0 for an exact term)
-  matrix pair_rows(int K, int from, int E, real cc) {
+  matrix pair_rows(int K, int from, int E, data real cc) {
     int n = n_rows(K, from, E, cc);
     matrix[n, 3] out;
     if (K < from) {
