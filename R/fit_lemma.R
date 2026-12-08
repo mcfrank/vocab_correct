@@ -100,9 +100,10 @@ use_true_pA <- function(st, sd, pA) {
 
 #' Initial values: the same sensible point for every chain, with a little jitter.
 #'
-#' @param model which Stan file: "vocab_lemma"; "vocab_lemma_pois" (no count spreads) or
-#'   "vocab_lemma_exact" (no `alpha_f`; a log taste for each pair with tokens). In the
-#'   last two `s_off` is `s_par`, present only when `st$fix_s` is 0.
+#' @param model which Stan file: "vocab_lemma"; "vocab_lemma_pois" (no count spreads);
+#'   "vocab_lemma_exact" (no `alpha_f`; a log taste for each pair with tokens) or
+#'   "vocab_lemma_conv" (spreads `cv_r` and, unless `st$fix_f` is 1, `cv_f`). In the
+#'   last three `s_off` is `s_par`, present only when `st$fix_s` is 0.
 lemma_init <- function(st, model = "vocab_lemma") function() {
   j <- function(n, sd = 0.1) stats::rnorm(n, 0, sd)
   init <- list(
@@ -121,11 +122,16 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
     init$lg_off <- j(st$nP)
     init$lg_on <- j(st$nPn)
   }
+  if (model == "vocab_lemma_conv") {
+    init$alpha_r <- NULL
+    init$cv_r <- 1
+    if (st$fix_f == 0) init$cv_f <- array(1, dim = 1)
+  }
   init
 }
 
 LEMMA_SCALARS <- c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
-                   "alpha_r", "e0", "e1", "a_off", "beta_off", "h_raw", "c_raw")
+                   "alpha_r", "cv_f", "cv_r", "e0", "e1", "a_off", "beta_off", "h_raw", "c_raw")
 
 #' Sample from the model.
 #'

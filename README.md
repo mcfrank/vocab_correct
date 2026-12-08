@@ -49,7 +49,9 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
 | `R/recover.R` | one simulate-and-fit replicate |
 | `R/babyview_data.R` | read the BabyView export; rate-mixing estimate |
 | `R/fit_lemma.R` | data, initial values and summaries for the word-level model |
+| `R/counts.R` | the count distribution of `vocab_lemma_conv.stan` in R, as a tested reference |
 | `stan/vocab_lemma.stan` | **the current model** (v3; documented in its header) |
+| `stan/vocab_lemma_pois.stan`, `stan/vocab_lemma_exact.stan`, `stan/vocab_lemma_conv.stan` | v3 with other count distributions, under test (`docs/DECISIONS.md`, "Test bed"): plain Poisson; one taste parameter per pair; both spreads summed out exactly |
 | `stan/vocab_rates.stan`, `stan/vocab_changepoint.stan` | v2 and v1, superseded, kept for reference |
 | `scripts/01`–`05` | lexicon, item difficulties, v1 recovery |
 | `scripts/06`–`09` | first real fits (v1, v2) and the model-free first look |

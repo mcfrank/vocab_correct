@@ -193,6 +193,12 @@ test_that("the word-level data split every off-form pair into zero or positive c
   expect_true("alpha_r" %in% names(ie))
   expect_false("alpha_f" %in% names(ie))
   expect_equal(c(length(ie$lg_off), length(ie$lg_on)), c(sl$nP, sl$nPn))
+  sl$fix_f <- 0L
+  ic <- lemma_init(sl, "vocab_lemma_conv")()
+  expect_false(any(c("alpha_f", "alpha_r", "s_off", "lg_off") %in% names(ic)))
+  expect_equal(c(ic$cv_r, dim(ic$cv_f)), c(1, 1))
+  sl$fix_f <- 1L
+  expect_null(lemma_init(sl, "vocab_lemma_conv")()$cv_f)
 
   # On-form pairs with tokens, by child, for the exact-count model.
   Kn <- sl$K_on
@@ -202,4 +208,25 @@ test_that("the word-level data split every off-form pair into zero or positive c
   expect_equal(sl$pn_K[bn], Kn[2, sl$pn_lem[bn]])
   expect_true(all(Kn[1, -sl$pn_lem[sl$pns[1]:sl$pne[1]]] == 0))
   expect_equal(so$nPn, sum(sl$K_on[, o] > 0))
+})
+
+test_that("simulate_rates spreads the false tokens only when asked", {
+  des <- list(other = data.frame(child_id = rep(sprintf("c%02d", 1:30), each = 2),
+                                 age_month = rep(c(9, 24), 30), n_tokens = 2e5),
+              admins = data.frame(child_id = sprintf("c%02d", 1:30), age_month = 24, form = "WS"))
+  par <- sim_params_rates()
+  # the default is the Poisson false stream, whatever null_max_age is
+  expect_identical(simulate_rates(des, lexm, par, seed = 5)$child_counts,
+                   simulate_rates(des, lexm, par, seed = 5, null_max_age = 0)$child_counts)
+  # Infant-month counts of the most frequent lemma, per child: every token is false.
+  top <- lexm$lemma[which.max(lexm$p)]
+  cv <- function(alpha_f) {
+    par$alpha_f <- alpha_f; par$sd_u <- 0; par$adult_sd <- 0
+    cc <- simulate_rates(des, lexm, par, seed = 5)$child_counts
+    k <- cc$n[cc$lemma == top & cc$age_month == 9]
+    expect_equal(length(k), 30)
+    sd(k) / mean(k)
+  }
+  expect_lt(cv(Inf), 0.1)      # thousands of tokens each: Poisson scatter is small
+  expect_gt(cv(1), 0.6)        # a gamma multiplier with shape 1 has cv 1
 })

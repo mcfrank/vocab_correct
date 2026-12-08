@@ -153,7 +153,9 @@ sim_params_rates <- function() {
     h_on = c(0, 0, 0.1, 0.2), h_off = c(0.1, 0, 0.2, 0.6),   # by class
     sd_false_word = 0.5,                    # the recogniser's favourite words (not in the model)
     r0 = log(0.15), r1 = 0.1, sd_v = 0.5,   # real tokens per adult token, once known
-    c_real = c(0, -0.2, 0.2, 0), b = 0.95, alpha = 0.6,
+    c_real = c(0, -0.2, 0.2, 0), b = 0.95,
+    alpha = 0.6,                            # gamma shape of a child's taste for a word (real tokens)
+    alpha_f = Inf,                          # gamma shape of the false-token spread (Inf: Poisson)
     e0 = 0.01, e1 = 0.05, adult_sd = 0.7, p0 = 1e-4
   )
 }
@@ -162,9 +164,14 @@ sim_params_rates <- function() {
 #'
 #' @param design list with `other` (child_id, age_month, n_tokens: other speakers' lexicon
 #'   tokens per month, all ages) and `admins` (child_id, age_month, form)
+#' Real tokens of a (child, lemma) pair carry a gamma multiplier with shape `par$alpha`,
+#' the same in every month. With a finite `par$alpha_f`, false tokens carry one too:
+#' one draw for the infant months (up to `null_max_age`) and another for later months.
+#'
+#' @param null_max_age last infant month, as in `make_stan_data()`
 #' @return tidy tables as for `simulate_data()`, plus `other_months`; `truth$pA` holds each
 #'   child's true adult word probabilities (children x lemmas, named)
-simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1) {
+simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, null_max_age = 11) {
   set.seed(seed)
   W <- nrow(lexm)
   off <- !lexm$on_form
@@ -205,10 +212,15 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1) {
 
     gam <- stats::rgamma(W, shape = par$alpha, rate = par$alpha)
     real_w <- exp(par$c_real[lexm$cls]) * (pA / par$p0)^(par$b - 1) * gam
+    false_w <- matrix(1, W, 2)              # columns: infant months, later months
+    if (is.finite(par$alpha_f)) {
+      false_w[] <- stats::rgamma(2 * W, shape = par$alpha_f, rate = par$alpha_f)
+    }
     for (r in seq_len(nrow(om))) {
       age <- om$age_month[r]; t6 <- (age - 24) / 6
       expo <- om$n_tokens[r] * pA
-      n <- stats::rpois(W, expo * exp(par$f0 + par$f1 * t6 + u + h_w)) +
+      fw <- false_w[, if (age <= null_max_age) 1 else 2]
+      n <- stats::rpois(W, expo * exp(par$f0 + par$f1 * t6 + u + h_w) * fw) +
         stats::rpois(W, expo * exp(par$r0 + par$r1 * t6 + v) * real_w * known_at(age))
       months_out[[length(months_out) + 1]] <- data.frame(
         child_id = id, age_month = age, n_tokens = sum(n))

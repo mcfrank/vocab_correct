@@ -538,8 +538,39 @@ rebuild without `--estimate-birth` and refit.
   - One chain (data set 1, `s_off` free) ended without an error message near the end of
     sampling; the job reported success and used 0.3 GB. Cause unknown; not resubmitted.
     None of the other 23 chains did this.
-- **Open (asked of Mike 2026-12-07)**: whether to put a spread on false tokens back
-  into the exact model, given the infant-month check above.
+- **Mike (2026-12-08)**: the spread on false tokens goes back in, given the
+  infant-month check above.
+- **Summed-out model** (`stan/vocab_lemma_conv.stan`, 2026-12-08; written and tested
+  in R, **not yet compiled or run**):
+  - Likely cause of the poor sampling: most pairs with tokens have very few (median 3
+    to 4), so their taste parameter is set by its prior, whose shape is `alpha_r`. A
+    thousand or more such parameters tied to one hyperparameter is the standard funnel.
+    This diagnosis is an inference from the diagnostics, not something tested directly.
+  - Fix: no per-pair parameters. With a gamma multiplier on each stream, each stream is
+    negative binomial and the count is their sum, so
+    P(K | onset) = sum over j = 0..K of P(j real | onset) P(K - j false). The sum is
+    computed in full: exact, and the false-token spread costs nothing extra.
+  - Cost: one term per token and onset. Terms per gradient evaluation, in millions
+    (pair terms only; before / after): 60/120 bed 0.02 / 0.9; 657/500 bed 0.16 / 7.2;
+    real data, full lexicon 0.29 / 6.3. 90% of real pairs with tokens have 30 or fewer;
+    4% have more than 100 (largest 3,881), and those carry most of the cost. If the
+    full lexicon is too slow, the heavy pairs are where to save; nothing is decided.
+  - Spreads are sampled as `cv_r` and `cv_f` (sd of the multiplier; shape = 1 / cv^2),
+    prior half-normal(0, 1.5), lower bound 0.001, so that Poisson is cv = 0 and not an
+    infinite shape (in the Poisson world `alpha_r` wandered between 35 and 94 with
+    R-hat up to 2.1). `fix_f = 1` leaves the false tokens Poisson.
+  - The infant months and the window get separate false-token multipliers for the same
+    child and lemma, as in the original model. Whether one persistent multiplier is
+    closer to the data is open.
+  - Simulator: `alpha_f` (default infinite, which reproduces the earlier data sets
+    exactly; `LEMMA_SIM_ALPHA_F` in `scripts/10_fit_lemma.R`).
+  - `R/counts.R::two_stream_lpmf()` repeats the Stan arithmetic for one pair and is
+    tested against R's negative binomial, simulated counts and the Poisson limit.
+  - Planned check on the 60/120 bed: (a) false tokens Poisson in data and model, same
+    data sets as the exact-count fits above, which this model should reproduce with
+    better diagnostics; (b) the same data with `cv_f` free, which should come out near
+    0; (c) data simulated with `alpha_f` = 2, `cv_f` free; (d) those data with the
+    false tokens held Poisson, to see what ignoring the spread costs.
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
