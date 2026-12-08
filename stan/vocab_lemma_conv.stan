@@ -17,7 +17,11 @@
 // fix_f = 1 leaves the false tokens Poisson (shape 1e6); fix_s = 1 fixes the
 // child-by-word spread of off-form lemmas at 1, the on-form value.
 // The infant months and the window draw separate gf for the same child and lemma.
-// Whole-matrix arithmetic for stanc --O1 except the loop over pairs with tokens.
+// Like vocab_lemma.stan, the code is whole-matrix arithmetic for stanc --O1: the terms of
+// all of a child's pairs are stacked in one matrix (a row for each pair and split j, a
+// column for each onset), and each pair's block of rows is summed. Reading single cells
+// of a parameter-dependent vector or matrix in a loop loses that layout for every
+// parameter (it did, in the first version of this file).
 
 data {
   int<lower=1> I;
@@ -111,6 +115,66 @@ transformed data {
   vector[Kt] jv = linspaced_vector(Kt, 0, Kt - 1);
   vector[Kt] lfac = lgamma(jv + 1);
   vector[Kt] n0 = rep_vector(0, Kt);
+  // Stacked terms, off-form (t...) and on-form (u...): one row for each pair with tokens
+  // and each number j = 0..K of real tokens among its K. For row t: the pair's place among
+  // the child's pairs with tokens, j + 1, K - j + 1, j and K - j. Rows tsr[i]..ter[i] are
+  // child i's; rows bs[n]..be[n] of the child's rows are pair n's.
+  int nT = sum(p_K) + nP;
+  int nU = sum(pn_K) + nPn;
+  array[nT] int t_pair;
+  array[nT] int t_j1;
+  array[nT] int t_m1;
+  vector[nT] t_j;
+  vector[nT] t_m;
+  array[I] int tsr;
+  array[I] int ter;
+  array[nP] int bs;
+  array[nP] int be;
+  array[nU] int u_pair;
+  array[nU] int u_j1;
+  array[nU] int u_m1;
+  vector[nU] u_j;
+  vector[nU] u_m;
+  array[I] int usr;
+  array[I] int uer;
+  array[nPn] int cs;
+  array[nPn] int ce;
+  {
+    int t = 0;
+    int r = 0;
+    for (i in 1:I) {
+      int tb = t;                        // rows before this child's
+      int ub = r;
+      tsr[i] = t + 1;
+      for (n in ps[i]:pe[i]) {
+        bs[n] = t - tb + 1;
+        for (j in 0:p_K[n]) {
+          t += 1;
+          t_pair[t] = n - ps[i] + 1;
+          t_j1[t] = j + 1;
+          t_m1[t] = p_K[n] - j + 1;
+          t_j[t] = j;
+          t_m[t] = p_K[n] - j;
+        }
+        be[n] = t - tb;
+      }
+      ter[i] = t;
+      usr[i] = r + 1;
+      for (n in pns[i]:pne[i]) {
+        cs[n] = r - ub + 1;
+        for (j in 0:pn_K[n]) {
+          r += 1;
+          u_pair[r] = n - pns[i] + 1;
+          u_j1[r] = j + 1;
+          u_m1[r] = pn_K[n] - j + 1;
+          u_j[r] = j;
+          u_m[r] = pn_K[n] - j;
+        }
+        ce[n] = r - ub;
+      }
+      uer[i] = r;
+    }
+  }
   for (k in 1:Gmax) {
     last[k, k + 1] = 1;
     Dq[k, k] = 1;
@@ -252,17 +316,15 @@ model {
       // each further real token multiplies by pr, each false token by pf; here their logs
       matrix[np, g1] La = log(lam1 + 1e-12) - log(alpha_r + lam1);
       vector[np] lb = log(lam0[ix]) - log(alpha_f + lam0[ix]);
+      // row: pair and split j; column: onset. Log of P(onset) P(j real | onset) P(K - j
+      // false), apart from P(no false token), which is the same for every row of a pair
+      int nt = ter[i] - tsr[i] + 1;
+      array[nt] int tp = t_pair[tsr[i]:ter[i]];
+      matrix[nt, g1] X = Q[tp,  : ] + (t_j[tsr[i]:ter[i]] * onesG[1:g1]) .* La[tp,  : ]
+                         + (LR[t_j1[tsr[i]:ter[i]]] + LF[t_m1[tsr[i]:ter[i]]]
+                            + t_m[tsr[i]:ter[i]] .* lb[tp]) * onesG[1:g1];
       target += -alpha_f * sum(log1p(lam0[ix] / alpha_f));   // log P(no false token)
-      for (n in 1:np) {
-        int K1 = p_K[ps[i] + n - 1] + 1;
-        // entry j + 1: coefficients of j real and K - j false tokens, and pf^(K - j)
-        vector[K1] cj = LR[1:K1] + reverse(LF[1:K1] + lb[n] * jv[1:K1]);
-        row_vector[g1] qn = Q[n];
-        row_vector[g1] an = La[n];
-        vector[g1] t;
-        for (k in 1:g1) t[k] = qn[k] + log_sum_exp(cj + an[k] * jv[1:K1]);
-        target += log_sum_exp(t);
-      }
+      for (n in ps[i]:pe[i]) target += log_sum_exp(X[bs[n]:be[n],  : ]);
     }
 
     // On-form lemmas
@@ -284,16 +346,13 @@ model {
         matrix[npn, g1] Q = M0[ixn,  : ];
         matrix[npn, g1] La = log(cwn[ixn] * R' + 1e-12) - log(alpha_r + cwn[ixn] * R');
         vector[npn] lb = log(lam0n[ixn]) - log(alpha_f + lam0n[ixn]);
+        int nu = uer[i] - usr[i] + 1;
+        array[nu] int up = u_pair[usr[i]:uer[i]];
+        matrix[nu, g1] X = Q[up,  : ] + (u_j[usr[i]:uer[i]] * onesG[1:g1]) .* La[up,  : ]
+                           + (LR[u_j1[usr[i]:uer[i]]] + LF[u_m1[usr[i]:uer[i]]]
+                              + u_m[usr[i]:uer[i]] .* lb[up]) * onesG[1:g1];
         target += -alpha_f * sum(log1p(lam0n[ixn] / alpha_f));
-        for (n in 1:npn) {
-          int K1 = pn_K[pns[i] + n - 1] + 1;
-          vector[K1] cj = LR[1:K1] + reverse(LF[1:K1] + lb[n] * jv[1:K1]);
-          row_vector[g1] qn = Q[n];
-          row_vector[g1] an = La[n];
-          vector[g1] t;
-          for (k in 1:g1) t[k] = qn[k] + log_sum_exp(cj + an[k] * jv[1:K1]);
-          target += log_sum_exp(t);
-        }
+        for (n in pns[i]:pne[i]) target += log_sum_exp(X[cs[n]:ce[n],  : ]);
       }
 
       // Infant null: every child-labelled token is false (the coefficients are added above)
