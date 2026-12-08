@@ -649,37 +649,48 @@ rebuild without `--estimate-birth` and refit.
     |---|---|---|---|---|---|---|---|
     | 1 | 0.58 (0.46-0.72) | 0.60 | -2.02 | 0.84 (0.44-1.49) | 40 (18-74) / 48 | 42 | 0.92, 0.77 |
     | 2 | 0.57 (0.45-0.71) | 0.58 | -2.01 | 1.29 (0.59-2.41) | 32 (12-70) / 42 | 33 | 0.88, 0.91 |
-    | 3 | not in yet | 0.54 | | | | 56 | |
+    | 3 | 0.54 (0.45-0.64) | 0.54 | -1.93 | 1.31 (0.71-2.13) | 53 (29-82) / 49 | 56 | 1.04, 0.96 |
     | 4 | 0.58 (0.46-0.72) | 0.60 | -2.08 | 1.38 (0.79-2.19) | 71 (47-95) / 48 | 71 | 0.79, 0.79 |
 
     The two models give the same posterior and this one samples it properly. These fits
-    are slower than the full model (about 128 steps a draw) and `f0` mixes worst (R-hat
-    1.05-1.07, as few as 30-42 effective draws); data set 1 is the fit that hit the step cap
-    (R-hat up to 1.07, as few as 21 effective draws), so read it with care. Data set 3
-    of this set and data set 2 of the `cv_f`-free set below were preempted at 84% and
-    started over (55178359, 55178399).
+    are slower than the full model (128-191 steps a draw) and the false-token terms mix
+    worst (R-hat up to 1.05-1.07, as few as 21-64 effective draws). The step cap bound
+    on data set 1 (one chain, every draw) and data set 3 (187 of 800 draws), so read
+    those two with care. Data set 3 and data set 2 of the `cv_f`-free set below were
+    preempted at 84% and run again from the start (55178359, 55178399).
   - **Ignoring false-token scatter is costly** (data with `alpha_f` = 2, false tokens
     held Poisson in the model): `alpha_r` 1.28 (1.13-1.43) and 1.24 (1.13-1.37), `r0`
     -1.23 and -1.09, middle score 66 / 14 and 74 / 12, top score 100 (85-112) / 48 and
     102 (92-110) / 42 (data sets 1 and 2). The model reads false scatter as real
     words. Together with the infant-month check this settles that the spread stays in.
-  - **Prediction that failed**: on data with Poisson false tokens, `cv_f` free did not
-    go to 0. Data set 1: `alpha_f` 26.8 (21.8-33.0), a multiplier sd of 0.19, with
-    `alpha_r` 0.54 (0.40-0.72), `r0` -2.15, `s_off` 0.78 and top score 25 (9-61) / 48.
-    A possible cause, not tested: the simulator lets children produce real tokens in
-    the infant months, which the model treats as all false. From the true parameters
-    the expected real share of infant-month tokens is 1.0%, 0.6%, 3.2% and 1.5% in data
-    sets 1-4 (27% for one early talker in data set 3). The direct test is to simulate
-    without infant real speech and refit.
+  - **False spread on Poisson-false data** (`cv_f` free). I predicted it would go to
+    0. It did on data set 2 and not on data set 1, and on data set 1 the cause is real
+    speech in the simulated infant months, which the model treats as all false (the
+    expected real share of infant-month tokens is 1.0%, 0.6%, 3.2% and 1.5% in data
+    sets 1-4, and 27% for one early talker in data set 3):
+
+    | data set | infant real tokens | `alpha_f` | `alpha_r` | `r0` | top score |
+    |---|---|---|---|---|---|
+    | 1 | kept | 26.8 (21.8-33.0) | 0.54 (0.40-0.72) | -2.15 | 25 (9-61) / 48 |
+    | 1 | removed | 4,146 (678 and up) | 0.60 (0.48-0.77) | -2.04 | 38 (14-70) / 48 |
+    | 2 | kept | 1,196 (250 and up) | 0.56 (0.45-0.69) | -2.04 | 30 (12-67) / 42 |
+    | 2 | removed | 1,949 (347 and up) | 0.59 (0.47-0.74) | -2.00 | 31 (12-66) / 42 |
+
+    A shape in the thousands is a multiplier sd of about 0.03 or less, in effect Poisson for
+    these counts. So when the false tokens really are Poisson, a 1% share of real speech
+    in the infant months can be read as false scatter and move the table (38 to 25
+    here); with false scatter of shape 2 it made no difference (above). Real infants
+    do say some words before 12 months, so this is a reason to keep the infant window
+    early, and it is one data set. These fits sample slowly near `cv_f` = 0: two
+    chains hit the 255-step cap on most iterations (data set 2 kept, 321 of 800
+    draws; data set 2 removed, 91).
   - **Not done**: the larger bed and the real data; the cost there (the thinned sum has
     about 350,000 stacked rows for a simulated full lexicon against 760,000 for the
     full sum); whether one persistent false multiplier per child and lemma fits better
     than separate infant and window draws. The 60 / 120 bed still cannot settle the
     table (top-score intervals span 50 or more words).
-  - **Running** (`~/vocab-correct-tb9`, 9c7d13e, fits 55188836-55188956, which also
-    hold the sixteen-data-set and infant-speech fits above): the Poisson-false,
-    `cv_f`-free fit on data sets 1-2 with the infant months' real tokens removed
-    (`LEMMA_SIM_INFANT_REAL=0`).
+  - Code copy for the sixteen-data-set and infant-speech fits: `~/vocab-correct-tb9`
+    (9c7d13e), fits 55188836-55188956; summaries in `fits/lemma_tb9/`.
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
