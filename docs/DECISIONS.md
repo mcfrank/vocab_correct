@@ -488,6 +488,18 @@ rebuild without `--estimate-birth` and refit.
   in the simulation, which generates false tokens that way. `alpha_f` is also the
   better-identified of the two: the infant months, where every token is false, measure
   it without any confound with knowledge.
+- **Model-free check of that** (`scripts/14_infant_false_scatter.R`, local 23-child
+  export, 17 children with infant-month recordings, 5,737 lemmas): expected count =
+  the child's infant child-labelled tokens times the family's adult probability of the
+  lemma, times a per-lemma effect shared by children. Share of zeros, observed /
+  Poisson / gamma-Poisson of shape 2: expected 1-2 tokens, 38% / 26% / 35%; expected
+  2-5, 14% / 6% / 17%; expected 5-20, 2.9% / 0.1% / 3.8%. Counts at least three times
+  the expectation: 4.1% of the 2-5 cells against 0.3% under Poisson. Without the
+  per-lemma effect the scatter is a little larger. So false tokens are clearly
+  over-dispersed in the real data, about as a shape of 2 says for words expected a few
+  times; a pooled moment estimate, dominated by the most frequent words, gives a larger
+  shape (3.7 without and 12.7 with per-lemma effects), so one shape for all words is
+  probably too simple.
 - **Large bed, Poisson world (`tb1_pois`, original model; chain 1 only, because the job
   was cancelled before chain 2's last draw was written; the two chains' means agree)**:
   `s_off` 1.29 (0.94-1.73); table 72 (45-110) against 56 at the middle score and 240

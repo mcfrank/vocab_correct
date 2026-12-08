@@ -57,6 +57,7 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
 | `scripts/11_lemma_results.R` | summarise the fits brought back to `fits/lemma/` (or another directory) |
 | `scripts/12_toy_count_likelihood.R` | toy check of the count formula against the exact distribution |
 | `scripts/13_speechome_path.R` | one hand-checked child (Speechome word births) against the table |
+| `scripts/14_infant_false_scatter.R` | model-free scatter of false tokens in the infant months |
 | `scripts/bv_cdi_items.R` | local; webCDI export to a long item file (no demographics) |
 | `scripts/bv_build_tokens.py` | runs on ccn2; token table and pseudonymised CDI items |
 | `scripts/export_babyview_counts.py` | runs on ccn2; writes aggregate lemma counts |
