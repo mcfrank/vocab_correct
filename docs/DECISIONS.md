@@ -610,17 +610,39 @@ rebuild without `--estimate-birth` and refit.
     The sampling problem is gone: E-BFMI 0.68-0.99 (it was 0.03-0.17), 31-53 steps a
     draw (255), no divergences, worst R-hat 1.03. `alpha_f` is recovered. Minutes are
     on different nodes and are not a clean comparison.
-  - **Open: `alpha_r` and `r0` come out low** in all four data sets (0.43-0.51 against
-    0.6; about -2.15 against -1.90), with the truth inside or at the edge of the
-    intervals. With Poisson false tokens (next table) `alpha_r` is 0.57-0.58; those
-    data sets have the same lemma difficulties but different children and counts (the
-    extra gamma draws shift the random stream after the first child), so the two sets
-    of four are not paired. Four data sets are weak evidence: under no bias all four
-    medians fall below the truth one time in 16, and each shortfall is 0.8-1.5
-    posterior sd on the log scale (2.4 combined). More data sets are needed before
-    calling it a bias. Cause not found. Untested guesses: real tokens
-    credited to false scatter, and the trade-off with off-form knowledge (`s_off` has
-    prior median 1 against a truth of 1.3).
+  - **Sixteen data sets** (the four above plus seeds 5-16, `tb9_gf_ffree`; the first
+    four alone had suggested `alpha_r` was biased low, which was noise). No
+    divergences, E-BFMI 0.65 or more, worst R-hat 1.03.
+
+    | quantity | truth | mean of medians | medians below truth | 90% intervals covering |
+    |---|---|---|---|---|
+    | `alpha_f` | 2 | 2.01 | 7 | 13 |
+    | `alpha_r` | 0.6 | 0.59 | 8 | 15 |
+    | `r0` | -1.90 | -2.19 | 14 | 12 |
+    | `f0` | -1.90 | -1.81 | 4 | 12 |
+    | `s_off` | 1.3 | 1.01 | 15 | 16 |
+    | `tau_off` | 1.0 | 0.97 | 9 | 16 |
+    | `b` | 0.95 | 0.99 | 4 | 14 |
+    | `a_off` (4 classes) | 4.0-5.8 | within 8% | 6-9 | 16 each |
+    | table, middle score | 12-14 | 18 (ratio: mean 1.41, median 1.34) | 6 | 15 |
+    | table, top score | 42-49 | 52 (ratio: mean 1.10, median 1.12, range 0.60-1.61) | 5 | 16 |
+
+    - Both spreads are recovered without visible bias.
+    - **`r0` is low by 0.29 on average** (real rate about 25% low), in 14 of 16; allowing
+      for each data set's mean child effect it is low in 15 of 16. The Poisson-false
+      fits and the exact-count fits above are low too, by about 0.13. Cause not found.
+      `s_off` sits near its prior median of 1 in nearly every fit, so one candidate is
+      the trade-off between how many off-form words are known and the rate per known
+      word; another is a mismatch between the simulator's and the model's month of
+      onset. Neither is tested.
+    - The table is centred somewhat high (more at the middle score than the top) and
+      its intervals cover the truth in 15 and 16 of 16, with widths of 50 words or more
+      at the top score: coverage this complete on intervals this wide says the bed
+      carries little information about the table, not that the table is right.
+  - **Infant real speech does not explain anything in the full model**: with the
+    infant months' real tokens removed from data sets 1-4 (`tb9_gfni_ffree`, every
+    other count identical), `alpha_r` is 0.52, 0.44, 0.48, 0.47 (0.51, 0.44, 0.46,
+    0.43 with them) and the top score 64, 65, 38, 50 (65, 65, 39, 49).
   - **Same data as the exact-count fits** (false tokens Poisson in data and model):
 
     | data set | `alpha_r` | exact-count model | `r0` | `s_off` | top score | exact-count, top | E-BFMI |
@@ -654,11 +676,10 @@ rebuild without `--estimate-birth` and refit.
     full sum); whether one persistent false multiplier per child and lemma fits better
     than separate infant and window draws. The 60 / 120 bed still cannot settle the
     table (top-score intervals span 50 or more words).
-  - **Running** (`~/vocab-correct-tb9`, 9c7d13e, fits 55188836-55188956): the full
-    model on 12 more data sets (seeds 5-16), for coverage over 16; the full model on
-    data sets 1-4 with the infant months' real tokens removed
-    (`LEMMA_SIM_INFANT_REAL=0`, every other count unchanged); and the Poisson-false,
-    `cv_f`-free fit on data sets 1-2 with the same removal.
+  - **Running** (`~/vocab-correct-tb9`, 9c7d13e, fits 55188836-55188956, which also
+    hold the sixteen-data-set and infant-speech fits above): the Poisson-false,
+    `cv_f`-free fit on data sets 1-2 with the infant months' real tokens removed
+    (`LEMMA_SIM_INFANT_REAL=0`).
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
