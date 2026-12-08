@@ -48,3 +48,16 @@ test_that("it matches simulated counts", {
     expect_equal(mean(k == K), exp(two_stream_lpmf(K, 1.5, 4, 2, 0.6)), tolerance = 0.05)
   }
 })
+
+test_that("the thinned sum for heavy counts is close to the full sum", {
+  expect_equal(split_rows(99)$x, 0:99)
+  expect_lt(length(split_rows(4000)$x), 320)
+  err <- function(K, f0, f1, af, ar) {
+    two_stream_lpmf(K, f0 * K, f1 * K, af, ar, thin_from = 100) - two_stream_lpmf(K, f0 * K, f1 * K, af, ar)
+  }
+  g <- expand.grid(K = c(100, 150, 1000, 4000), f0 = c(0.02, 0.1, 0.5, 1.2), f1 = c(0.02, 0.1, 0.5, 1.2))
+  # spreads like those in the data
+  expect_lt(max(abs(mapply(err, g$K, g$f0, g$f1, 2, 0.6))), 1e-3)
+  # Poisson streams: the split is as sharp as it gets
+  expect_lt(max(abs(mapply(err, g$K, g$f0, g$f1, 1e6, 1e6))), 1e-2)
+})

@@ -19,7 +19,8 @@
 # counts), vocab_lemma_exact (Poisson false tokens, gamma spread in real usage, one taste
 # parameter per pair) or vocab_lemma_conv (gamma spread in both streams, summed exactly);
 # with the last three, LEMMA_FIX_S=1 fixes the off-form spread s_off at 1, and with
-# vocab_lemma_conv LEMMA_FIX_F=1 leaves the false tokens Poisson.
+# vocab_lemma_conv LEMMA_FIX_F=1 leaves the false tokens Poisson, and LEMMA_THIN_FROM (100)
+# is the token count from which a pair's sum over splits is thinned (1000000000: never).
 # LEMMA_REUSE_CHAINS (for example "1,2") does not sample: it summarises those chains' CSVs
 # already in <LEMMA_OUT>/<tag>_csv, for a fit stopped with some chains finished. Give the
 # same data settings as the original run.
@@ -80,6 +81,7 @@ model <- Sys.getenv("LEMMA_MODEL", "vocab_lemma")
 stopifnot(model %in% c("vocab_lemma", "vocab_lemma_pois", "vocab_lemma_exact", "vocab_lemma_conv"))
 st$fix_s <- as.integer(Sys.getenv("LEMMA_FIX_S", "0"))   # not read by vocab_lemma
 st$fix_f <- as.integer(Sys.getenv("LEMMA_FIX_F", "0"))   # read by vocab_lemma_conv only
+st$thin_from <- as.integer(Sys.getenv("LEMMA_THIN_FROM", "100"))   # the same
 cat("model:", model, " fix_s:", st$fix_s, " fix_f:", st$fix_f, "\n")
 reuse <- Sys.getenv("LEMMA_REUSE_CHAINS")
 if (nzchar(reuse)) {
@@ -97,7 +99,7 @@ if (nzchar(reuse)) {
                       model = model)
 }
 res <- c(summarise_lemma(fit), list(
-  tag = tag, reused_chains = reuse, model = model, fix_s = st$fix_s, fix_f = st$fix_f, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
+  tag = tag, reused_chains = reuse, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,
   dims = st[c("I", "J", "W", "nZ", "nP", "nPn")]))

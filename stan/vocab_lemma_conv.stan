@@ -9,9 +9,15 @@
 // probabilities predict. With gf and gr integrated out, each stream is negative binomial
 // (shape alpha = 1 / cv^2), and the count K is the sum of the two streams:
 //   P(K | onset) = sum over j = 0..K of P(j real tokens | onset) * P(K - j false tokens).
-// That sum is computed in full, so nothing is approximated and no pair has a parameter
-// of its own (stan/vocab_lemma_exact.stan samples one taste per pair with tokens, and
-// mixes poorly). The cost grows with the number of tokens: one term per token and onset.
+// No pair has a parameter of its own (stan/vocab_lemma_exact.stan samples one taste per
+// pair with tokens, and mixes poorly). For pairs with fewer than thin_from tokens the sum
+// is computed in full, one term per token and onset. For the others the 16 terms at each
+// end are exact and the middle is an integral over j by the midpoint rule, on a grid that
+// is even in asin(sqrt(j / K)) and fine enough for a Poisson split (about 4 sqrt(K)
+// terms). R/counts.R has the same rule and tests of its error in a pair's log
+// probability: 1e-5 at the median of the cases tried, below 0.001 with spreads like the
+// simulated ones, up to 0.005 with Poisson streams. A large thin_from makes every sum
+// exact.
 // The spreads are sampled as cv (sd of the multiplier), so that "no spread" (Poisson) is
 // cv = 0 and not an infinite shape.
 // fix_f = 1 leaves the false tokens Poisson (shape 1e6); fix_s = 1 fixes the
@@ -22,6 +28,38 @@
 // column for each onset), and each pair's block of rows is summed. Reading single cells
 // of a parameter-dependent vector or matrix in a loop loses that layout for every
 // parameter (it did, in the first version of this file).
+
+functions {
+  // How many terms the sum over splits of K tokens gets: all K + 1, or E exact terms at
+  // each end and midpoint nodes between (spacing cc / sqrt(K) in asin(sqrt(j / K))).
+  int n_rows(int K, int from, int E, real cc) {
+    if (K < from) return K + 1;
+    return 2 * E + to_int(ceil((asin(sqrt((K - E + 0.5) / K)) - asin(sqrt((E - 0.5) / K)))
+                               * sqrt(K) / cc));
+  }
+  // The terms: real tokens j, false tokens K - j, log weight (0 for an exact term)
+  matrix pair_rows(int K, int from, int E, real cc) {
+    int n = n_rows(K, from, E, cc);
+    matrix[n, 3] out;
+    if (K < from) {
+      for (j in 0:K) out[j + 1] = [j, K - j, 0];
+    } else {
+      int M = n - 2 * E;
+      real lo = asin(sqrt((E - 0.5) / K));
+      real d = (asin(sqrt((K - E + 0.5) / K)) - lo) / M;
+      for (j in 0:(E - 1)) {
+        out[j + 1] = [j, K - j, 0];
+        out[n - j] = [K - j, j, 0];
+      }
+      for (m in 1:M) {
+        real th = lo + (m - 0.5) * d;
+        real x = K * square(sin(th));
+        out[E + m] = [x, K - x, log(d * K * sin(2 * th))];
+      }
+    }
+    return out;
+  }
+}
 
 data {
   int<lower=1> I;
@@ -74,6 +112,7 @@ data {
   vector<lower=0, upper=1>[W] top;       // 1 for the most frequent off-form lemmas
   int<lower=0, upper=1> fix_s;           // 1: s_off is 1; 0: estimated
   int<lower=0, upper=1> fix_f;           // 1: false tokens are Poisson; 0: cv_f estimated
+  int<lower=64> thin_from;               // pairs with this many tokens or more: thinned sum
 }
 
 transformed data {
@@ -108,33 +147,35 @@ transformed data {
   array[I] vector[J] zn;                 // 1 where the on-form pair has no token
   array[I] matrix[J * (Gmax + 1), 4] Yc; // CDI answer counts, one column per error term
   matrix[J, Gmax] DON = rep_matrix(delta_on, Gmax);
-  // token counts 0..Kt-1 (jv), log factorials (lfac), and how many infant-month
+  // infant-month counts 0..Kt-1 (jv), their log factorials (lfac), and how many
   // (child, lemma) cells have each count (n0)
-  int Kt = 1 + max(append_array(append_array(p_K, pn_K),
-                                append_array(to_array_1d(K0_on), to_array_1d(K0_off))));
+  int Kt = 1 + max(append_array(to_array_1d(K0_on), to_array_1d(K0_off)));
   vector[Kt] jv = linspaced_vector(Kt, 0, Kt - 1);
   vector[Kt] lfac = lgamma(jv + 1);
   vector[Kt] n0 = rep_vector(0, Kt);
-  // Stacked terms, off-form (t...) and on-form (u...): one row for each pair with tokens
-  // and each number j = 0..K of real tokens among its K. For row t: the pair's place among
-  // the child's pairs with tokens, j + 1, K - j + 1, j and K - j. Rows tsr[i]..ter[i] are
-  // child i's; rows bs[n]..be[n] of the child's rows are pair n's.
-  int nT = sum(p_K) + nP;
-  int nU = sum(pn_K) + nPn;
+  // Stacked terms, off-form (t...) and on-form (u...): for each pair with tokens, a row
+  // for each term of its sum over splits. For row t: the pair's place among the child's
+  // pairs with tokens, the real tokens j, the false tokens K - j, and a constant (log
+  // weight - log j! - log (K - j)!). Rows tsr[i]..ter[i] are child i's; rows
+  // bs[n]..be[n] of the child's rows are pair n's.
+  int E = 16;
+  real cc = 0.375;
+  int nT = 0;
+  int nU = 0;
+  for (n in 1:nP) nT += n_rows(p_K[n], thin_from, E, cc);
+  for (n in 1:nPn) nU += n_rows(pn_K[n], thin_from, E, cc);
   array[nT] int t_pair;
-  array[nT] int t_j1;
-  array[nT] int t_m1;
   vector[nT] t_j;
   vector[nT] t_m;
+  vector[nT] t_c;
   array[I] int tsr;
   array[I] int ter;
   array[nP] int bs;
   array[nP] int be;
   array[nU] int u_pair;
-  array[nU] int u_j1;
-  array[nU] int u_m1;
   vector[nU] u_j;
   vector[nU] u_m;
+  vector[nU] u_c;
   array[I] int usr;
   array[I] int uer;
   array[nPn] int cs;
@@ -147,28 +188,30 @@ transformed data {
       int ub = r;
       tsr[i] = t + 1;
       for (n in ps[i]:pe[i]) {
+        int nr = n_rows(p_K[n], thin_from, E, cc);
+        matrix[nr, 3] pr = pair_rows(p_K[n], thin_from, E, cc);
         bs[n] = t - tb + 1;
-        for (j in 0:p_K[n]) {
+        for (q in 1:nr) {
           t += 1;
           t_pair[t] = n - ps[i] + 1;
-          t_j1[t] = j + 1;
-          t_m1[t] = p_K[n] - j + 1;
-          t_j[t] = j;
-          t_m[t] = p_K[n] - j;
+          t_j[t] = pr[q, 1];
+          t_m[t] = pr[q, 2];
+          t_c[t] = pr[q, 3] - lgamma(pr[q, 1] + 1) - lgamma(pr[q, 2] + 1);
         }
         be[n] = t - tb;
       }
       ter[i] = t;
       usr[i] = r + 1;
       for (n in pns[i]:pne[i]) {
+        int nr = n_rows(pn_K[n], thin_from, E, cc);
+        matrix[nr, 3] pr = pair_rows(pn_K[n], thin_from, E, cc);
         cs[n] = r - ub + 1;
-        for (j in 0:pn_K[n]) {
+        for (q in 1:nr) {
           r += 1;
           u_pair[r] = n - pns[i] + 1;
-          u_j1[r] = j + 1;
-          u_m1[r] = pn_K[n] - j + 1;
-          u_j[r] = j;
-          u_m[r] = pn_K[n] - j;
+          u_j[r] = pr[q, 1];
+          u_m[r] = pr[q, 2];
+          u_c[r] = pr[q, 3] - lgamma(pr[q, 1] + 1) - lgamma(pr[q, 2] + 1);
         }
         ce[n] = r - ub;
       }
@@ -261,9 +304,10 @@ model {
   vector[W] lc_off = lp0 + Xc_off * c_raw;
   vector[J] lc_on = lp0 + Xc_on * c_raw;
   vector[4] le = [log1m(e1), log(e1), log(e0), log1m(e0)]';
-  // log negative-binomial coefficients: gamma(alpha + n) / (gamma(alpha) n!), n = 0..Kt-1
-  vector[Kt] LR = lgamma(alpha_r + jv) - lgamma(alpha_r) - lfac;
+  // log negative-binomial coefficients of the infant-month counts:
+  // gamma(alpha_f + n) / (gamma(alpha_f) n!), n = 0..Kt-1
   vector[Kt] LF = lgamma(alpha_f + jv) - lgamma(alpha_f) - lfac;
+  real lga = lgamma(alpha_r) + lgamma(alpha_f);
 
   xi ~ normal(-3, 3);
   kappa ~ normal(11, 5);
@@ -317,13 +361,15 @@ model {
       matrix[np, g1] La = log(lam1 + 1e-12) - log(alpha_r + lam1);
       vector[np] lb = log(lam0[ix]) - log(alpha_f + lam0[ix]);
       // row: pair and split j; column: onset. Log of P(onset) P(j real | onset) P(K - j
-      // false), apart from P(no false token), which is the same for every row of a pair
+      // false), apart from two factors that are the same for every row of a pair:
+      // P(no false token) and 1 / (gamma(alpha_r) gamma(alpha_f))
       int nt = ter[i] - tsr[i] + 1;
       array[nt] int tp = t_pair[tsr[i]:ter[i]];
       matrix[nt, g1] X = Q[tp,  : ] + (t_j[tsr[i]:ter[i]] * onesG[1:g1]) .* La[tp,  : ]
-                         + (LR[t_j1[tsr[i]:ter[i]]] + LF[t_m1[tsr[i]:ter[i]]]
+                         + (lgamma(alpha_r + t_j[tsr[i]:ter[i]])
+                            + lgamma(alpha_f + t_m[tsr[i]:ter[i]]) + t_c[tsr[i]:ter[i]]
                             + t_m[tsr[i]:ter[i]] .* lb[tp]) * onesG[1:g1];
-      target += -alpha_f * sum(log1p(lam0[ix] / alpha_f));   // log P(no false token)
+      target += -alpha_f * sum(log1p(lam0[ix] / alpha_f)) - np * lga;
       for (n in ps[i]:pe[i]) target += log_sum_exp(X[bs[n]:be[n],  : ]);
     }
 
@@ -349,9 +395,10 @@ model {
         int nu = uer[i] - usr[i] + 1;
         array[nu] int up = u_pair[usr[i]:uer[i]];
         matrix[nu, g1] X = Q[up,  : ] + (u_j[usr[i]:uer[i]] * onesG[1:g1]) .* La[up,  : ]
-                           + (LR[u_j1[usr[i]:uer[i]]] + LF[u_m1[usr[i]:uer[i]]]
+                           + (lgamma(alpha_r + u_j[usr[i]:uer[i]])
+                              + lgamma(alpha_f + u_m[usr[i]:uer[i]]) + u_c[usr[i]:uer[i]]
                               + u_m[usr[i]:uer[i]] .* lb[up]) * onesG[1:g1];
-        target += -alpha_f * sum(log1p(lam0n[ixn] / alpha_f));
+        target += -alpha_f * sum(log1p(lam0n[ixn] / alpha_f)) - npn * lga;
         for (n in pns[i]:pne[i]) target += log_sum_exp(X[cs[n]:ce[n],  : ]);
       }
 
