@@ -94,15 +94,23 @@ use_true_pA <- function(st, sd, pA) {
 }
 
 #' Initial values: the same sensible point for every chain, with a little jitter.
-lemma_init <- function(st) function() {
+#'
+#' @param pois TRUE for stan/vocab_lemma_pois.stan (no count spreads; `s_off` is `s_par`,
+#'   present only when `st$fix_s` is 0)
+lemma_init <- function(st, pois = FALSE) function() {
   j <- function(n, sd = 0.1) stats::rnorm(n, 0, sd)
-  list(
+  init <- list(
     xi = -3 + j(st$I), kappa = 11 + j(st$I), a_off = 4 + j(st$C),
     beta_off = 0.5 + abs(j(st$C)), tau_off = 1, z_off = j(st$W), s_off = 1,
     f0 = -2 + j(1), f1 = 0.3, u = j(st$I), h_raw = j(2 * st$C - 1),
     sigma_psi = 0.5, psi_raw_on = j(st$J), psi_raw_off = j(st$W),
     r0 = -2 + j(1), r1 = 0, v = j(st$I), c_raw = j(st$C - 1), b = 1,
     alpha_f = 1, alpha_r = 1, e0 = 0.02, e1 = 0.05)
+  if (pois) {
+    init[c("alpha_f", "alpha_r", "s_off")] <- NULL
+    if (st$fix_s == 0) init$s_par <- array(1, dim = 1)
+  }
+  init
 }
 
 LEMMA_SCALARS <- c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
@@ -114,8 +122,8 @@ LEMMA_SCALARS <- c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b",
 #' @param st output of `make_lemma_data()`
 sample_lemma <- function(mod, st, output_dir, seed = 1, chains = 4,
                          warmup = 1000, sampling = 1000, adapt_delta = 0.9,
-                         max_treedepth = 10, refresh = 25) {
-  mod$sample(data = st, init = lemma_init(st), seed = seed, chains = chains,
+                         max_treedepth = 10, refresh = 25, pois = FALSE) {
+  mod$sample(data = st, init = lemma_init(st, pois), seed = seed, chains = chains,
              parallel_chains = chains, iter_warmup = warmup,
              iter_sampling = sampling, adapt_delta = adapt_delta,
              max_treedepth = max_treedepth, refresh = refresh, output_dir = output_dir,
@@ -129,7 +137,7 @@ summarise_lemma <- function(fit) {
   sp <- posterior::as_draws_df(fit$sampler_diagnostics())
   lemma_mean <- function(v) colMeans(posterior::as_draws_matrix(fit$draws(v)))
   list(
-    scalars = fit$summary(LEMMA_SCALARS),
+    scalars = fit$summary(intersect(LEMMA_SCALARS, fit$metadata()$stan_variables)),
     children = fit$summary(c("xi", "kappa", "u", "v")),
     table = posterior::as_draws_matrix(fit$draws(c("off_tab", "top_tab"))),
     table_summary = fit$summary(c("off_tab", "top_tab")),

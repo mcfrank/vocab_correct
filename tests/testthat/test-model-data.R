@@ -180,4 +180,13 @@ test_that("the word-level data split every off-form pair into zero or positive c
   expect_equal(so$yu0[[1]], sl$yu0[[1]][o, ])
   expect_equal(so[c("pA_off", "p_K", "z_lem")], sl[c("pA_off", "p_K", "z_lem")])
   expect_equal(use_true_pA(so, sdr, pA)$pA_on[2, ], unname(pA["b", lx$lemma[lx$on_form]][o]))
+
+  # Initial values match each model's parameters.
+  expect_true(all(c("alpha_f", "alpha_r", "s_off") %in% names(lemma_init(sl)())))
+  sl$fix_s <- 0L
+  ip <- lemma_init(sl, pois = TRUE)()
+  expect_false(any(c("alpha_f", "alpha_r", "s_off") %in% names(ip)))
+  expect_equal(dim(ip$s_par), 1L)
+  sl$fix_s <- 1L
+  expect_null(lemma_init(sl, pois = TRUE)()$s_par)
 })

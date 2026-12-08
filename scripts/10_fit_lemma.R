@@ -14,6 +14,8 @@
 # kept); LEMMA_SIM_ALPHA (simulated data only) sets the gamma shape of the
 # simulated real tokens (0.6 by default; a large value makes them Poisson, and the
 # model's count likelihood is then exact).
+# LEMMA_MODEL picks the Stan file: vocab_lemma (default) or vocab_lemma_pois (plain Poisson
+# counts); with the latter, LEMMA_FIX_S=1 fixes the off-form spread s_off at 1.
 # Output: <LEMMA_OUT>/<tag>_summary.rds and the sampler CSVs in <LEMMA_OUT>/<tag>_csv/.
 
 suppressPackageStartupMessages(library(cmdstanr))
@@ -66,14 +68,19 @@ if (what == "sim") {
   st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
 }
 
-mod <- cmdstan_model("stan/vocab_lemma.stan", stanc_options = list("O1"))
+model <- Sys.getenv("LEMMA_MODEL", "vocab_lemma")
+stopifnot(model %in% c("vocab_lemma", "vocab_lemma_pois"))
+st$fix_s <- as.integer(Sys.getenv("LEMMA_FIX_S", "0"))   # read by vocab_lemma_pois only
+cat("model:", model, " fix_s:", st$fix_s, "\n")
+mod <- cmdstan_model(file.path("stan", paste0(model, ".stan")), stanc_options = list("O1"))
 fit <- sample_lemma(mod, st, csv_dir, seed = seed,
                     chains = env("LEMMA_CHAINS", 4),
                     warmup = env("LEMMA_WARMUP", 1000), sampling = env("LEMMA_SAMPLING", 1000),
                     adapt_delta = env("LEMMA_ADAPT_DELTA", 0.9),
-                    max_treedepth = env("LEMMA_TREEDEPTH", 10))
+                    max_treedepth = env("LEMMA_TREEDEPTH", 10),
+                    pois = model == "vocab_lemma_pois")
 res <- c(summarise_lemma(fit), list(
-  tag = tag, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
+  tag = tag, model = model, fix_s = st$fix_s, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,
   dims = st[c("I", "J", "W", "nZ", "nP")]))
