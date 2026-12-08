@@ -184,9 +184,22 @@ test_that("the word-level data split every off-form pair into zero or positive c
   # Initial values match each model's parameters.
   expect_true(all(c("alpha_f", "alpha_r", "s_off") %in% names(lemma_init(sl)())))
   sl$fix_s <- 0L
-  ip <- lemma_init(sl, pois = TRUE)()
+  ip <- lemma_init(sl, "vocab_lemma_pois")()
   expect_false(any(c("alpha_f", "alpha_r", "s_off") %in% names(ip)))
   expect_equal(dim(ip$s_par), 1L)
   sl$fix_s <- 1L
-  expect_null(lemma_init(sl, pois = TRUE)()$s_par)
+  expect_null(lemma_init(sl, "vocab_lemma_pois")()$s_par)
+  ie <- lemma_init(sl, "vocab_lemma_exact")()
+  expect_true("alpha_r" %in% names(ie))
+  expect_false("alpha_f" %in% names(ie))
+  expect_equal(c(length(ie$lg_off), length(ie$lg_on)), c(sl$nP, sl$nPn))
+
+  # On-form pairs with tokens, by child, for the exact-count model.
+  Kn <- sl$K_on
+  expect_equal(sl$nPn, sum(Kn > 0))
+  expect_equal(sl$pne - sl$pns + 1, as.integer(rowSums(Kn > 0)))
+  bn <- sl$pns[2]:sl$pne[2]
+  expect_equal(sl$pn_K[bn], Kn[2, sl$pn_lem[bn]])
+  expect_true(all(Kn[1, -sl$pn_lem[sl$pns[1]:sl$pne[1]]] == 0))
+  expect_equal(so$nPn, sum(sl$K_on[, o] > 0))
 })

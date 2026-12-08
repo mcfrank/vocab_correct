@@ -61,6 +61,7 @@ make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL, n_o
   pos <- lapply(seq_len(I), function(i) which(K[i, ] > 0))
   ends <- function(l) cumsum(lengths(l))
   starts <- function(l) ends(l) - lengths(l) + 1L
+  pos_on <- lapply(seq_len(I), function(i) which(st$K_on[i, ] > 0))
   keep <- c("I", "Gmax", "G", "age", "N", "a0", "C", "J", "delta_on", "cls_on", "K_on",
             "pA_on", "yk1", "yk0", "yu1", "yu0", "N0", "age0", "K0_on", "p0")
   c(st[keep], list(
@@ -70,6 +71,10 @@ make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL, n_o
     nP = sum(lengths(pos)), ps = starts(pos), pe = ends(pos), p_lem = unlist(pos),
     p_K = unlist(lapply(seq_len(I), function(i) K[i, pos[[i]]])),
     K0_off = by_child(st$po_K0),
+    # on-form pairs with tokens (read by stan/vocab_lemma_exact.stan only)
+    nPn = sum(lengths(pos_on)), pns = starts(pos_on), pne = ends(pos_on),
+    pn_lem = unlist(pos_on),
+    pn_K = unlist(lapply(seq_len(I), function(i) st$K_on[i, pos_on[[i]]])),
     S = length(scores), th_score = score_abilities(st$delta_on, scores),
     top = as.numeric(rank(-lx$p, ties.method = "first") <= n_top)[keep_off],
     off_keep = keep_off, on_keep = keep_on, scores = scores))
@@ -95,9 +100,10 @@ use_true_pA <- function(st, sd, pA) {
 
 #' Initial values: the same sensible point for every chain, with a little jitter.
 #'
-#' @param pois TRUE for stan/vocab_lemma_pois.stan (no count spreads; `s_off` is `s_par`,
-#'   present only when `st$fix_s` is 0)
-lemma_init <- function(st, pois = FALSE) function() {
+#' @param model which Stan file: "vocab_lemma"; "vocab_lemma_pois" (no count spreads) or
+#'   "vocab_lemma_exact" (no `alpha_f`; a log taste for each pair with tokens). In the
+#'   last two `s_off` is `s_par`, present only when `st$fix_s` is 0.
+lemma_init <- function(st, model = "vocab_lemma") function() {
   j <- function(n, sd = 0.1) stats::rnorm(n, 0, sd)
   init <- list(
     xi = -3 + j(st$I), kappa = 11 + j(st$I), a_off = 4 + j(st$C),
@@ -106,9 +112,14 @@ lemma_init <- function(st, pois = FALSE) function() {
     sigma_psi = 0.5, psi_raw_on = j(st$J), psi_raw_off = j(st$W),
     r0 = -2 + j(1), r1 = 0, v = j(st$I), c_raw = j(st$C - 1), b = 1,
     alpha_f = 1, alpha_r = 1, e0 = 0.02, e1 = 0.05)
-  if (pois) {
-    init[c("alpha_f", "alpha_r", "s_off")] <- NULL
+  if (model != "vocab_lemma") {
+    init[c("alpha_f", "s_off")] <- NULL
     if (st$fix_s == 0) init$s_par <- array(1, dim = 1)
+  }
+  if (model == "vocab_lemma_pois") init$alpha_r <- NULL
+  if (model == "vocab_lemma_exact") {
+    init$lg_off <- j(st$nP)
+    init$lg_on <- j(st$nPn)
   }
   init
 }
@@ -122,8 +133,8 @@ LEMMA_SCALARS <- c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b",
 #' @param st output of `make_lemma_data()`
 sample_lemma <- function(mod, st, output_dir, seed = 1, chains = 4,
                          warmup = 1000, sampling = 1000, adapt_delta = 0.9,
-                         max_treedepth = 10, refresh = 25, pois = FALSE) {
-  mod$sample(data = st, init = lemma_init(st, pois), seed = seed, chains = chains,
+                         max_treedepth = 10, refresh = 25, model = "vocab_lemma") {
+  mod$sample(data = st, init = lemma_init(st, model), seed = seed, chains = chains,
              parallel_chains = chains, iter_warmup = warmup,
              iter_sampling = sampling, adapt_delta = adapt_delta,
              max_treedepth = max_treedepth, refresh = refresh, output_dir = output_dir,
