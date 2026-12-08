@@ -442,6 +442,39 @@ rebuild without `--estimate-birth` and refit.
   Submitted on the 60 / 120 bed: gamma and Poisson worlds, `s_off` free and fixed, data
   sets 1 and 2 (compile job 55100018, fits 55100021-55100068). The gamma world is the
   misspecified case, as real data would be.
+- **First batch, large bed, gamma world (`tb1_true`, 657 on / 500 off, 3 chains, about
+  4.5 h, clean)**: `alpha_r` 0.81 (0.75-0.88; truth 0.6); `s_off` 1.19 (0.85-1.64), so
+  the spread is fine here; yet the table over all 500 kept lemmas is 1.5-2 times too
+  high (119 against 56 at the middle score, 298 against 199 at the top), while for the
+  98 frequent lemmas it is close (35 against 27, 71 against 66). The class-1 intercept
+  is 2.6 (1.8-3.7) against 5.2 and `tau_off` 0.34 against 1.0: the error sits in the
+  rare lemmas, which have almost no tokens, not in `s_off`.
+- **Overflow bug found (fixed in commit 6fdeb48, both Stan models)**: the sum over
+  onsets was computed as log-sum-exp with a shift taken from the first and last onset
+  only. When the largest term is at a middle onset and far above both ends, `exp()`
+  overflows. That is rare with heavy-tailed counts and common with Poisson counts.
+  Symptoms: chains frozen at their starting values with every transition divergent (5
+  of the 8 plain-Poisson fits), and very probably the stuck chain of `tb1_pois` (step
+  size 1e-14), which was cancelled after its other two chains finished (job 55063969;
+  summarised from chains 1 and 2 by `LEMMA_REUSE_CHAINS`). The shift is now a smooth
+  maximum over all onsets. Results of fits that mixed are unaffected (the shift does not
+  change the value).
+- **Plain-Poisson model, the three fits that ran** (60 / 120 bed):
+
+  | world | `s_off` | data set | `r0` (truth -1.90) | middle score | top score |
+  |---|---|---|---|---|---|
+  | Poisson | fixed at 1 | 1 | -1.86 (-2.14 to -1.61) | 7 / 14 | 34 / 48 |
+  | gamma 0.6 | fixed at 1 | 2 | -3.84 (-4.22 to -3.46) | 26 / 12 | 71 / 42 |
+  | gamma 0.6 | free: 1.29 (0.88-1.96) | 2 | -3.84 (-4.20 to -3.44) | 23 / 12 | 61 / 42 |
+
+  - Poisson world, data set 1: the same answer as the original model on the same data
+    (6 / 14 and 31 / 48), so the two models agree where both are correctly specified.
+  - Gamma world: the usage rate falls to a seventh of the truth, because that is the
+    only way a Poisson model can explain known words with no tokens, and the table comes
+    out 1.5-2 times too high. One data set, but the shift in `r0` is far outside its
+    interval. So usage spread cannot be ignored if real children have it.
+  - Rerun of all eight with the fix: code copy `~/vocab-correct-tb4`, jobs
+    55107978-55107992 (compile 55107977).
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
