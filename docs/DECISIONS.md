@@ -475,6 +475,26 @@ rebuild without `--estimate-birth` and refit.
     interval. So usage spread cannot be ignored if real children have it.
   - Rerun of all eight with the fix: code copy `~/vocab-correct-tb4`, jobs
     55107978-55107992 (compile 55107977).
+- **Rerun with the fix** (no frozen chains, no divergences; the fix keeps the
+  struct-of-arrays layout). Gamma world, all four fits: `r0` -3.4 to -3.8 (truth -1.90)
+  and the table 1.4-1.9 times too high (top score 67 / 48 and 72 / 48 for data set 1,
+  68 / 42 and 59 / 42 for data set 2; `s_off` fixed and free). `b` and `r0` mix badly
+  there (R-hat up to 1.8). Poisson world, data set 1: `r0` -1.89 and -1.86, table 38 / 48
+  and 37 / 48 (intervals 12-72), as before. **Plain Poisson is ruled out if usage is
+  over-dispersed.**
+- **Is it, in the real data?** The 34-child fit of the original model (`v3c`, not
+  otherwise credible) has `alpha_r` 0.74 (0.70-0.78) and `alpha_f` 2.03 (1.96-2.10).
+  So the real counts are over-dispersed in both streams; `alpha_f` is near Poisson only
+  in the simulation, which generates false tokens that way. `alpha_f` is also the
+  better-identified of the two: the infant months, where every token is false, measure
+  it without any confound with knowledge.
+- **Large bed, Poisson world (`tb1_pois`, original model; chain 1 only, because the job
+  was cancelled before chain 2's last draw was written; the two chains' means agree)**:
+  `s_off` 1.29 (0.94-1.73); table 72 (45-110) against 56 at the middle score and 240
+  (166-319) against 199 at the top; frequent lemmas 67 (54-78) against 66. Everything
+  is inside its interval, with medians 1.2-1.3 times high. Against the gamma world on
+  the same bed (119 / 56, 298 / 199), the count formula accounts for most of the table
+  error. One data set per world.
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
