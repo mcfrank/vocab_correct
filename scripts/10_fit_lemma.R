@@ -9,8 +9,9 @@
 # LEMMA_ADAPT_DELTA (0.9), LEMMA_TREEDEPTH (10), LEMMA_DATA (the export directory,
 # default data/babyview). LEMMA_TRUE_PA=1 (simulated data only) gives the model each child's
 # true adult word probabilities instead of the estimates, as a diagnostic.
-# Test bed (docs/DECISIONS.md): LEMMA_N_OFF keeps that many off-form lemmas, so a fit is
-# several times faster; LEMMA_SIM_ALPHA (simulated data only) sets the gamma shape of the
+# Test bed (docs/DECISIONS.md): LEMMA_N_OFF and LEMMA_N_ON keep that many off-form and
+# on-form lemmas, so a fit is faster (the table's scores are scaled to the on-form lemmas
+# kept); LEMMA_SIM_ALPHA (simulated data only) sets the gamma shape of the
 # simulated real tokens (0.6 by default; a large value makes them Poisson, and the
 # model's count likelihood is then exact).
 # Output: <LEMMA_OUT>/<tag>_summary.rds and the sampler CSVs in <LEMMA_OUT>/<tag>_csv/.
@@ -32,7 +33,9 @@ csv_dir <- file.path(out, paste0(tag, "_csv"))
 dir.create(csv_dir, recursive = TRUE, showWarnings = FALSE)
 
 lexm <- prep_lexicon(read.csv("data/lexicon.csv"), read.csv("data/on_form_delta.csv"))
-n_off <- if (nzchar(Sys.getenv("LEMMA_N_OFF"))) as.integer(Sys.getenv("LEMMA_N_OFF")) else NULL
+env_n <- function(name) if (nzchar(Sys.getenv(name))) as.integer(Sys.getenv(name)) else NULL
+n_off <- env_n("LEMMA_N_OFF")
+n_on <- env_n("LEMMA_N_ON")
 prior <- c(rho0_mean = 0, rho0_sd = 1, rho1_mean = 0, rho1_sd = 1)   # unused by this model
 truth <- NULL
 if (what == "sim") {
@@ -42,7 +45,7 @@ if (what == "sim") {
   sim <- simulate_rates(load_design_rates(bv_dir), lexm, par, seed = seed)
   sd <- make_stan_data(lexm, sim$months, sim$cdi, sim$child_counts, sim$adult_counts, prior,
                        other_months = sim$other_months)
-  st <- make_lemma_data(sd, n_off = n_off)
+  st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
   if (Sys.getenv("LEMMA_TRUE_PA") == "1") {
     st <- use_true_pA(st, sd, sim$truth$pA)
     cat("using the true adult word probabilities\n")
@@ -60,7 +63,7 @@ if (what == "sim") {
                       n_tokens = mt$n_other_lexicon)
   sd <- make_stan_data(lexm, bv$months, bv$cdi, bv$child_counts, bv$adult_counts, prior,
                        other_months = other)
-  st <- make_lemma_data(sd, n_off = n_off)
+  st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
 }
 
 mod <- cmdstan_model("stan/vocab_lemma.stan", stanc_options = list("O1"))
@@ -70,9 +73,9 @@ fit <- sample_lemma(mod, st, csv_dir, seed = seed,
                     adapt_delta = env("LEMMA_ADAPT_DELTA", 0.9),
                     max_treedepth = env("LEMMA_TREEDEPTH", 10))
 res <- c(summarise_lemma(fit), list(
-  tag = tag, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = SCORES,
+  tag = tag, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
-  off_keep = st$off_keep,
+  off_keep = st$off_keep, on_keep = st$on_keep,
   dims = st[c("I", "J", "W", "nZ", "nP")]))
 saveRDS(res, file.path(out, paste0(tag, "_summary.rds")))
 

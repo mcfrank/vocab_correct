@@ -39,8 +39,19 @@ sample_by_rank <- function(p, n = NULL) {
 #' @param n_off keep only this many off-form lemmas, evenly spaced across the frequency
 #'   ranking (a small, fast version of the model for testing). The table then counts
 #'   only the lemmas kept; `off_keep` in the result says which they are.
-make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL) {
+#' @param n_on keep only this many on-form lemmas, evenly spaced across the difficulty
+#'   ranking (`on_keep`). `scores` are then scaled by the share kept, so that they stand
+#'   for the same fractions of the form; the result's `scores` holds the ones used.
+make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL, n_on = NULL) {
   st <- sd$stan
+  keep_on <- sample_by_rank(-st$delta_on, n_on)
+  scores <- scores * length(keep_on) / st$J
+  for (v in c("delta_on", "cls_on")) st[[v]] <- st[[v]][keep_on]
+  for (v in c("K_on", "pA_on", "K0_on")) st[[v]] <- st[[v]][, keep_on, drop = FALSE]
+  for (v in c("yk1", "yk0", "yu1", "yu0")) {
+    st[[v]] <- lapply(st[[v]], function(m) m[keep_on, , drop = FALSE])
+  }
+  st$J <- length(keep_on)
   lx <- sd$info$lexm[!sd$info$lexm$on_form, ]
   keep_off <- sample_by_rank(lx$p, n_off)
   I <- st$I; W <- length(keep_off)
@@ -61,7 +72,7 @@ make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL) {
     K0_off = by_child(st$po_K0),
     S = length(scores), th_score = score_abilities(st$delta_on, scores),
     top = as.numeric(rank(-lx$p, ties.method = "first") <= n_top)[keep_off],
-    off_keep = keep_off))
+    off_keep = keep_off, on_keep = keep_on, scores = scores))
 }
 
 #' Replace the estimated adult word probabilities in the data list by known ones.
@@ -77,7 +88,7 @@ make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL) {
 use_true_pA <- function(st, sd, pA) {
   lx <- sd$info$lexm
   pA <- unname(pA[sd$info$kids, lx$lemma, drop = FALSE])
-  st$pA_on <- pA[, lx$on_form, drop = FALSE]
+  st$pA_on <- pA[, lx$on_form, drop = FALSE][, st$on_keep, drop = FALSE]
   st$pA_off <- pA[, !lx$on_form, drop = FALSE][, st$off_keep, drop = FALSE]
   st
 }

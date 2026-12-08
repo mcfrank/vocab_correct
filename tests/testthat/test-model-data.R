@@ -161,4 +161,23 @@ test_that("the word-level data split every off-form pair into zero or positive c
   expect_equal(sm$p_K[bm], K[2, k][sm$p_lem[bm]])
   expect_equal(sm[c("K_on", "th_score", "yk1")], sl[c("K_on", "th_score", "yk1")])
   expect_equal(use_true_pA(sm, sdr, pA)$pA_off[1, ], unname(pA["a", lx$lemma[!lx$on_form]][k]))
+
+  # A sample of the on-form lemmas: spread across difficulty, scores scaled to the share kept.
+  J <- sdr$stan$J
+  expect_equal(sl$on_keep, seq_len(J))
+  expect_equal(sl$scores, c(3, 6, 9))
+  so <- make_lemma_data(sdr, n_top = 10, scores = c(3, 6, 9), n_on = 6)
+  o <- so$on_keep
+  expect_equal(c(so$J, length(o)), c(6, 6))
+  expect_equal(range(rank(sl$delta_on)[o]), c(floor(J / 12) + 1, floor(5.5 * J / 6) + 1))
+  expect_equal(so$scores, c(3, 6, 9) * 6 / J)
+  expect_equal(vapply(so$th_score, function(t) sum(plogis(t - so$delta_on)), 0), so$scores,
+               tolerance = 1e-3)
+  expect_equal(so$delta_on, sl$delta_on[o])
+  expect_equal(so$K_on, sl$K_on[, o])
+  expect_equal(so$K0_on, sl$K0_on[, o])
+  expect_equal(so$yk1[[2]], sl$yk1[[2]][o, ])
+  expect_equal(so$yu0[[1]], sl$yu0[[1]][o, ])
+  expect_equal(so[c("pA_off", "p_K", "z_lem")], sl[c("pA_off", "p_K", "z_lem")])
+  expect_equal(use_true_pA(so, sdr, pA)$pA_on[2, ], unname(pA["b", lx$lemma[lx$on_form]][o]))
 })
