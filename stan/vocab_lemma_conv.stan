@@ -158,12 +158,12 @@ transformed data {
   // pairs with tokens, the real tokens j, the false tokens K - j, and a constant (log
   // weight - log j! - log (K - j)!). Rows tsr[i]..ter[i] are child i's; rows
   // bs[n]..be[n] of the child's rows are pair n's.
-  int E = 16;
+  int nE = 16;                           // exact terms at each end of a thinned sum
   real cc = 0.375;
   int nT = 0;
   int nU = 0;
-  for (n in 1:nP) nT += n_rows(p_K[n], thin_from, E, cc);
-  for (n in 1:nPn) nU += n_rows(pn_K[n], thin_from, E, cc);
+  for (n in 1:nP) nT += n_rows(p_K[n], thin_from, nE, cc);
+  for (n in 1:nPn) nU += n_rows(pn_K[n], thin_from, nE, cc);
   array[nT] int t_pair;
   vector[nT] t_j;
   vector[nT] t_m;
@@ -188,8 +188,8 @@ transformed data {
       int ub = r;
       tsr[i] = t + 1;
       for (n in ps[i]:pe[i]) {
-        int nr = n_rows(p_K[n], thin_from, E, cc);
-        matrix[nr, 3] pr = pair_rows(p_K[n], thin_from, E, cc);
+        int nr = n_rows(p_K[n], thin_from, nE, cc);
+        matrix[nr, 3] pr = pair_rows(p_K[n], thin_from, nE, cc);
         bs[n] = t - tb + 1;
         for (q in 1:nr) {
           t += 1;
@@ -203,8 +203,8 @@ transformed data {
       ter[i] = t;
       usr[i] = r + 1;
       for (n in pns[i]:pne[i]) {
-        int nr = n_rows(pn_K[n], thin_from, E, cc);
-        matrix[nr, 3] pr = pair_rows(pn_K[n], thin_from, E, cc);
+        int nr = n_rows(pn_K[n], thin_from, nE, cc);
+        matrix[nr, 3] pr = pair_rows(pn_K[n], thin_from, nE, cc);
         cs[n] = r - ub + 1;
         for (q in 1:nr) {
           r += 1;
