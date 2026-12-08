@@ -507,6 +507,39 @@ rebuild without `--estimate-birth` and refit.
   is inside its interval, with medians 1.2-1.3 times high. Against the gamma world on
   the same bed (119 / 56, 298 / 199), the count formula accounts for most of the table
   error. One data set per world.
+- **Exact-count model** (`stan/vocab_lemma_exact.stan`, commit 78fe473; code copy
+  `~/vocab-correct-tb5`, compile 55113517, fits 55113520-55113534): false tokens
+  Poisson; real tokens Poisson with a gamma "taste" multiplier per child and word of
+  shape `alpha_r`. Pairs with no token integrate the taste out in closed form; pairs
+  with tokens carry it as a parameter (on the log scale), so nothing is approximated.
+  60 / 120 bed, 2 chains, 400 + 400, about 30 minutes a fit, no divergences.
+
+  | gamma world, data set | `alpha_r` (truth 0.6) | `r0` (truth -1.90) | `s_off` (truth 1.3) | middle score | top score | original model, top |
+  |---|---|---|---|---|---|---|
+  | 1 (one chain) | 0.60 (0.48-0.73) | -2.05 | 0.79 (0.38-1.50) | 9 / 14 | 42 / 48 | 29 / 48 |
+  | 2 | 0.58 (0.49-0.73) | -2.03 | 1.31 (0.57-2.43) | 11 / 12 | 33 / 42 | 25 / 42 |
+  | 3 | 0.54 (0.44-0.65) | -1.95 | 1.28 (0.74-2.22) | 18 / 13 | 56 / 49 | 32 / 49 |
+  | 4 | 0.60 (0.50-0.72) | -2.02 | 1.41 (0.83-2.38) | 33 / 13 | 71 / 48 | 65 / 48 |
+
+  - `alpha_r` and `r0` are recovered in all four data sets (the original model gave
+    0.73-0.93 for `alpha_r`; plain Poisson gave `r0` near -3.6). With `s_off` fixed at 1
+    the same holds (data sets 1 and 2: `alpha_r` 0.59 and 0.59, top score 39 / 48 and
+    30 / 42).
+  - The table is closer than the original model's on data sets 1-3 and still high on
+    data set 4, which is high under every model, the Poisson world included (class-1
+    intercept 2.9 against 5.2). Intervals stay wide (for example 12-72 at the top
+    score): this bed cannot settle the table.
+  - Poisson world: the same answers as the other models on the same data (top score
+    34 / 48, 42 / 42, 62 / 49, 61 / 48), with `alpha_r` large.
+  - **Sampling is inefficient**: E-BFMI 0.03-0.17 in every fit, 14-40 effective draws
+    for `alpha_r` in the gamma world, and R-hat for `alpha_r` up to 2.1 in the Poisson
+    world (where the taste parameters collapse onto 1). The per-pair parameters need a
+    better parameterisation, or numerical integration, before the model is scaled up.
+  - One chain (data set 1, `s_off` free) ended without an error message near the end of
+    sampling; the job reported success and used 0.3 GB. Cause unknown; not resubmitted.
+    None of the other 23 chains did this.
+- **Open (asked of Mike 2026-12-07)**: whether to put a spread on false tokens back
+  into the exact model, given the infant-month check above.
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
