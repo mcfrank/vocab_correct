@@ -156,6 +156,7 @@ sim_params_rates <- function() {
     c_real = c(0, -0.2, 0.2, 0), b = 0.95,
     alpha = 0.6,                            # gamma shape of a child's taste for a word (real tokens)
     alpha_f = Inf,                          # gamma shape of the false-token spread (Inf: Poisson)
+    infant_real = TRUE,                     # FALSE: no real tokens in the infant months
     e0 = 0.01, e1 = 0.05, adult_sd = 0.7, p0 = 1e-4
   )
 }
@@ -167,6 +168,8 @@ sim_params_rates <- function() {
 #' Real tokens of a (child, lemma) pair carry a gamma multiplier with shape `par$alpha`,
 #' the same in every month. With a finite `par$alpha_f`, false tokens carry one too:
 #' one draw for the infant months (up to `null_max_age`) and another for later months.
+#' With `par$infant_real = FALSE` the real tokens of the infant months are dropped after
+#' they are drawn, so every other count is the same as with the default.
 #'
 #' @param null_max_age last infant month, as in `make_stan_data()`
 #' @return tidy tables as for `simulate_data()`, plus `other_months`; `truth$pA` holds each
@@ -220,8 +223,10 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
       age <- om$age_month[r]; t6 <- (age - 24) / 6
       expo <- om$n_tokens[r] * pA
       fw <- false_w[, if (age <= null_max_age) 1 else 2]
-      n <- stats::rpois(W, expo * exp(par$f0 + par$f1 * t6 + u + h_w) * fw) +
-        stats::rpois(W, expo * exp(par$r0 + par$r1 * t6 + v) * real_w * known_at(age))
+      n_false <- stats::rpois(W, expo * exp(par$f0 + par$f1 * t6 + u + h_w) * fw)
+      n_real <- stats::rpois(W, expo * exp(par$r0 + par$r1 * t6 + v) * real_w * known_at(age))
+      if (!par$infant_real && age <= null_max_age) n_real[] <- 0L
+      n <- n_false + n_real
       months_out[[length(months_out) + 1]] <- data.frame(
         child_id = id, age_month = age, n_tokens = sum(n))
       cc_out[[length(cc_out) + 1]] <- data.frame(

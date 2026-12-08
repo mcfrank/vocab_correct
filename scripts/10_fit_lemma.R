@@ -14,7 +14,8 @@
 # kept); LEMMA_SIM_ALPHA (simulated data only) sets the gamma shape of the
 # simulated real tokens (0.6 by default; a large value makes them Poisson, and the
 # model's count likelihood is then exact); LEMMA_SIM_ALPHA_F does the same for the
-# simulated false tokens (Poisson by default).
+# simulated false tokens (Poisson by default); LEMMA_SIM_INFANT_REAL=0 drops the
+# simulated real tokens of the infant months (the model treats those months as all false).
 # LEMMA_MODEL picks the Stan file: vocab_lemma (default), vocab_lemma_pois (plain Poisson
 # counts), vocab_lemma_exact (Poisson false tokens, gamma spread in real usage, one taste
 # parameter per pair) or vocab_lemma_conv (gamma spread in both streams, summed exactly);
@@ -52,6 +53,7 @@ if (what == "sim") {
   par <- sim_params_rates()
   if (nzchar(Sys.getenv("LEMMA_SIM_ALPHA"))) par$alpha <- as.numeric(Sys.getenv("LEMMA_SIM_ALPHA"))
   if (nzchar(Sys.getenv("LEMMA_SIM_ALPHA_F"))) par$alpha_f <- as.numeric(Sys.getenv("LEMMA_SIM_ALPHA_F"))
+  if (Sys.getenv("LEMMA_SIM_INFANT_REAL") == "0") par$infant_real <- FALSE
   cat("simulated gamma shapes: real tokens", par$alpha, " false tokens", par$alpha_f, "\n")
   sim <- simulate_rates(load_design_rates(bv_dir), lexm, par, seed = seed)
   sd <- make_stan_data(lexm, sim$months, sim$cdi, sim$child_counts, sim$adult_counts, prior,

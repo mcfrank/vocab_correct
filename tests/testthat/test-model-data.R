@@ -230,3 +230,22 @@ test_that("simulate_rates spreads the false tokens only when asked", {
   expect_lt(cv(Inf), 0.1)      # thousands of tokens each: Poisson scatter is small
   expect_gt(cv(1), 0.6)        # a gamma multiplier with shape 1 has cv 1
 })
+
+test_that("simulate_rates can drop the real tokens of the infant months", {
+  des <- list(other = data.frame(child_id = rep(sprintf("c%02d", 1:30), each = 2),
+                                 age_month = rep(c(9, 24), 30), n_tokens = 2e5),
+              admins = data.frame(child_id = sprintf("c%02d", 1:30), age_month = 24, form = "WS"))
+  par <- sim_params_rates()
+  par$mu_xi <- 3                       # early talkers, so the infant months hold real tokens
+  with_real <- simulate_rates(des, lexm, par, seed = 5)$child_counts
+  par$infant_real <- FALSE
+  without <- simulate_rates(des, lexm, par, seed = 5)$child_counts
+  late <- function(d) { d <- d[d$age_month == 24, ]; rownames(d) <- NULL; d }
+  expect_identical(late(with_real), late(without))
+  m <- merge(with_real[with_real$age_month == 9, ], without[without$age_month == 9, ],
+             by = c("child_id", "lemma"), all = TRUE, suffixes = c("_with", "_without"))
+  m$n_without[is.na(m$n_without)] <- 0
+  expect_false(anyNA(m$n_with))        # nothing appears that was not there before
+  expect_true(all(m$n_without <= m$n_with))
+  expect_lt(sum(m$n_without), sum(m$n_with))
+})
