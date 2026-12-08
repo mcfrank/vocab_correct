@@ -413,6 +413,35 @@ rebuild without `--estimate-birth` and refit.
     the opposite direction from the full-size fits. One data set cannot separate bias
     (for example the pull of the `s_off` prior) from noise; data sets 2-4 were submitted
     for both worlds (jobs 55093154-55093165).
+- **Four data sets on the 60 / 120 bed** (same settings; medians, 90% intervals for the
+  parameters; table entries are fitted / true off-form lemmas known):
+
+  | world | data set | `alpha_r` | `s_off` (truth 1.3) | middle score (500 of 657) | top score (630 of 657) |
+  |---|---|---|---|---|---|
+  | gamma 0.6 | 1 | 0.93 (0.73-1.17) | 0.84 (0.44-1.43) | 6 / 14 | 29 / 48 |
+  | gamma 0.6 | 2 | 0.84 (0.67-1.05) | 1.48 (0.77-2.43) | 8 / 12 | 25 / 42 |
+  | gamma 0.6 | 3 | 0.73 (0.57-0.91) | 1.29 (0.73-2.15) | 8 / 13 | 32 / 49 |
+  | gamma 0.6 | 4 | 0.88 (0.70-1.09) | 1.65 (0.97-2.64) | 31 / 13 | 65 / 48 |
+  | Poisson | 1 | 92 | 0.96 (0.50-1.67) | 6 / 14 | 31 / 48 |
+  | Poisson | 2 | 87 | 1.95 (1.27-2.93) | 17 / 12 | 42 / 42 |
+  | Poisson | 3 | 64 | 1.06 (0.57-1.88) | 23 / 13 | 62 / 49 |
+  | Poisson | 4 | 101 | 0.93 (0.60-1.43) | 18 / 13 | 60 / 48 |
+
+  - `alpha_r` is too high in every gamma-world data set (three of four intervals exclude
+    0.6): a systematic error of the count formula for totals above zero.
+  - `s_off` and the table swing between data sets by more than any bias we are looking
+    for, in the Poisson world too, where nothing is misspecified. At this size the
+    off-form part of the model is weakly identified: the data cannot tell a hard word
+    from a known-but-unsaid one from a child who happens not to know it.
+- **Decision (Mike, 2026-12-07)**: the model is too expressive for this many children.
+  Drop `alpha_f` (child-by-word scatter of false tokens), at least for now, and start
+  from the simplest count model, a sum of two Poisson streams; keep the per-lemma
+  recogniser effect. Add spread back only if the bed shows the table needs it.
+- **Plain-Poisson model** (`stan/vocab_lemma_pois.stan`, commit ea50113; code copy
+  `~/vocab-correct-tb3`): no `alpha_f` or `alpha_r`; `LEMMA_FIX_S=1` fixes `s_off` at 1.
+  Submitted on the 60 / 120 bed: gamma and Poisson worlds, `s_off` free and fixed, data
+  sets 1 and 2 (compile job 55100018, fits 55100021-55100068). The gamma world is the
+  misspecified case, as real data would be.
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
