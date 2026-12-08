@@ -387,6 +387,32 @@ rebuild without `--estimate-birth` and refit.
   (shape 0.8-0.9, spread too large, intercept too high). Seed 3 is wrong under both and
   is unexplained (possibly the optimiser; not rerun). The toy has many more pairs with
   tokens (60%) than the real off-form lemmas.
+- **The first batch was not a test bed**: with all 657 on-form lemmas a fit still takes
+  several hours. Each gradient takes about 70 ms, and the first ~100 warmup iterations
+  ran at the cap of about 1,000 gradient evaluations each (130-250 later).
+- **Small beds (run names `tb2a_*`, `tb2b_*`; code copy `~/vocab-correct-tb2`, commit
+  197bb68)**: `LEMMA_N_ON` also samples the on-form lemmas, evenly across difficulty,
+  and the table's scores scale with the share kept. Simulated data set 1, true adult
+  probabilities, 2 chains, 400 + 400 iterations, no divergences. Medians with 90%
+  intervals:
+
+  | bed (on / off) | world | minutes | `s_off` (truth 1.3) | `alpha_r` | off-form at top score |
+  |---|---|---|---|---|---|
+  | 10 / 40 | gamma 0.6 | 4.5 | 0.86 (0.39-1.97) | 2.7 (1.3-5.9) | 17 (5-33), truth 14 |
+  | 10 / 40 | Poisson | 4.5 | 0.97 (0.46-2.01) | 7.7 (2.6-23) | 16 (5-31), truth 14 |
+  | 60 / 120 | gamma 0.6 | 21 | 0.84 (0.44-1.43) | 0.93 (0.73-1.17) | 29 (12-61), truth 48 |
+  | 60 / 120 | Poisson | 31 | 0.96 (0.50-1.67) | 92 (48-195) | 31 (11-71), truth 48 |
+
+  - The 10 / 40 bed says nothing: `s_off` and the class intercepts come back at their
+    priors (`s_off` prior: 1.0, 0.44-2.28).
+  - In the 60 / 120 bed `alpha_r` is well determined and too high in the gamma world
+    (truth 0.6), as in the full-size fits (0.84-0.91) and the toy; in the Poisson world
+    it is large, as it should be. So the 60 / 120 bed reproduces the `alpha_r` error in
+    20 minutes.
+  - `s_off` and the table are still vague there and sit below the truth in both worlds,
+    the opposite direction from the full-size fits. One data set cannot separate bias
+    (for example the pull of the `s_off` prior) from noise; data sets 2-4 were submitted
+    for both worlds (jobs 55093154-55093165).
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
