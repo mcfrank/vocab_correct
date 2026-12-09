@@ -1,0 +1,452 @@
+---
+title: "The word-level vocabulary model"
+subtitle: "Generative process, likelihood and derived quantities"
+date: 2026-12-08
+format:
+  typst:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    papersize: us-letter
+    margin:
+      x: 1in
+      y: 1in
+    fontsize: 10.5pt
+---
+
+*Drafted with Claude Fable 5.2 from the code; not yet reviewed by a human.*
+
+This describes `stan/vocab_lemma_conv.stan` and the data that `R/model_data.R` and
+`R/fit_lemma.R` build for it. Where this file and the code disagree, the code is right.
+`docs/MODEL.md` describes the earlier model (`stan/vocab_lemma.stan`), which differs in
+how token counts are modelled (@sec-counts).
+
+**Status (2026-12-08).** On simulated data with 657 on-form and 500 off-form lemmas this
+model recovers a known score-to-total table (four data sets, all cells inside their 90%
+intervals). Those fits were given each child's true adult word shares; the real data
+need estimated ones (@sec-known), and recovery with estimates is being checked. A fit to
+the 34 BabyView children is running. See `docs/DECISIONS.md`.
+
+# The idea
+
+For every child and word there is one hidden quantity: the month in which the child
+first produces the word (the *onset*). Two sources give a noisy view of it.
+
+- The CDI, for the words on the form: the parent reports the word as produced or not,
+  with some error.
+- The transcript, for every word: the number of tokens of the word labelled as the
+  child's. Some of those tokens are the child's own (*real* tokens, possible only after
+  the onset) and some are other people's speech attributed to the child (*false*
+  tokens, possible at any age).
+
+The model describes both views, sums over the hidden onset, and reads off how many
+off-form words a child with a given CDI score is expected to know.
+
+# Notation
+
+| symbol | meaning |
+|:---|:-------------|
+| $i = 1, \dots, I$ | child (34 in the current data) |
+| $w$ | lemma. $\mathcal{J}$: the 657 on-form lemmas (on the CDI). $\mathcal{W}$: the 5,080 off-form lemmas. No proper names. |
+| $c(w)$ | word class: nouns, predicates, function words, other |
+| $t$ | age in months |
+| $k = 1, \dots, G_i$ | child $i$'s grid months, with ages $t_{i1} < \dots < t_{iG_i}$ (@sec-grid) |
+| $N_{ik}$ | lexicon tokens spoken by everyone except the child in grid month $k$ |
+| $\pi_{iw}$ | lemma $w$'s share of the speech around child $i$ (`pA` in the code) |
+| $y_{iwa}$ | CDI answer for on-form lemma $w$ at administration $a$ (1 = "produces") |
+| $K_{iw}$ | child-labelled tokens of $w$ in the child's window (17 months and up) |
+| $K^0_{iw}$ | child-labelled tokens of $w$ in the infant months (11 months and under) |
+
+Observed: $y$, $K$, $K^0$, $N$, and the adult counts from which $\pi$ is estimated.
+Everything else below is a parameter or a latent variable.
+
+# The generative sequence
+
+The steps are in the order in which the quantities are generated. Steps 1 to 4 are about
+what the child knows and what the parent reports. Steps 5 to 8 are about the transcript.
+
+## Step 0. Fixed inputs {#sec-grid}
+
+- **Lexicon.** A bounded list of lemmas from CHILDES, each with a word class $c(w)$ and
+  a pooled input probability $p_w$.
+- **On-form difficulties.** For $w \in \mathcal{J}$, the difficulty $\delta_w$ is fixed
+  at the value estimated from Wordbank. This sets the scale of every other quantity.
+- **Rarity.** For $w \in \mathcal{W}$,
+  $\rho_w = \mathrm{median}_{w' \in \mathcal{W}} \log p_{w'} - \log p_w$:
+  positive for lemmas rarer than the median off-form lemma.
+- **Time grid.** Child $i$'s grid is the months of their CDI administrations together
+  with their transcript months from 17 months up to one month after their last CDI
+  (the *window*). $N_{ik}$ is zero in a grid month that has a CDI and no transcript.
+- **Adult word shares** $\pi_{iw}$, treated as known (@sec-known).
+- **Reference probability** $p_0 = 10^{-4}$ and reference age 18 months.
+
+## Step 1. Each child's ability grows with log age
+
+$$
+\theta_i(t) = \xi_i + \kappa_i \log\frac{t + 0.5}{18}, \qquad \kappa_i > 0 .
+$$
+
+$\xi_i$ is the ability at about 18 months and $\kappa_i$ the growth rate (the
+accelerating accumulator). Children are not pooled: $\xi_i$ and $\kappa_i$ have fixed
+priors (@sec-priors).
+
+## Step 2. Each lemma has a difficulty
+
+$$
+\delta_w =
+\begin{cases}
+\text{fixed (Wordbank)} & \quad w \in \mathcal{J} \\
+a_{c(w)} + \beta_{c(w)}\, \rho_w + \tau\, z_w, \quad z_w \sim \mathrm{N}(0, 1) & \quad w \in \mathcal{W}
+\end{cases}
+$$
+
+with $\beta_c \ge 0$, so rarer lemmas are harder within a class, and $\tau$ the
+word-to-word spread around that trend.
+
+## Step 3. Each child and lemma has a quirk, which fixes the onset
+
+$$
+\varepsilon_{iw} \sim \mathrm{Logistic}(0, 1), \qquad
+\text{child } i \text{ knows } w \text{ at age } t \iff \theta_i(t) - \delta_w \ge s_w\, \varepsilon_{iw},
+$$
+
+$$
+s_w = \begin{cases} 1 & \quad w \in \mathcal{J} \\ s_{\mathrm{off}} & \quad w \in \mathcal{W} . \end{cases}
+$$
+
+The quirk is drawn once and ability only rises, so a word once known stays known and
+each pair has a single onset. Marginally, with $\mathrm{expit}(x) = 1 / (1 + e^{-x})$,
+
+$$
+F_{iwk} = P(\text{known by grid month } k) = \mathrm{expit}\left(\frac{\theta_i(t_{ik}) - \delta_w}{s_w}\right).
+$$
+
+The onset $T_{iw}$ takes a value in $\{1, \dots, G_i + 1\}$ with probabilities
+
+$$
+q_{iw1} = F_{iw1}, \qquad
+q_{iwk} = F_{iwk} - F_{iw,k-1} \;\; (1 < k \le G_i), \qquad
+q_{iw,G_i+1} = 1 - F_{iwG_i} .
+$$
+
+$T = 1$ means known at or before the first grid month; $T = G_i + 1$ means not known by
+the end of the window.
+
+## Step 4. The parent answers the CDI (on-form lemmas only)
+
+At administration $a$, which falls on grid month $k_a$, the word is known when
+$T_{iw} \le k_a$, and
+
+$$
+P(y_{iwa} = 1 \mid T_{iw}) =
+\begin{cases}
+1 - e_1 & \quad T_{iw} \le k_a \quad (\text{known}) \\
+e_0 & \quad T_{iw} > k_a \quad (\text{not known}).
+\end{cases}
+$$
+
+$e_0$ (false "produces") and $e_1$ (missed word) are the same for every item, child and
+form, and each is below 0.5. Items a form does not ask contribute nothing.
+
+## Step 5. False tokens
+
+A false token is a child-labelled token the child did not say. The model treats these as
+other people's speech landing in the child's channel, so the expected number is
+proportional to the adult tokens of the same lemma:
+
+$$
+\lambda^0_{iw} = \pi_{iw}\, \exp\left(h_{g(w)} + \sigma_\psi\, \psi_w\right)
+\sum_{k=1}^{G_i} N_{ik}\, \exp\left(f_0 + f_1 \frac{t_{ik} - 24}{6} + u_i\right).
+$$
+
+- $f_0$: log false tokens per adult token at 24 months; $f_1$: its change per 6 months.
+- $u_i$: child effect.
+- $h_{g(w)}$: an offset for each of the eight groups (on-form or off-form, by class);
+  on-form nouns are the reference, so there are seven free offsets.
+- $\psi_w \sim \mathrm{N}(0, 1)$: lemma effect, for words the recogniser favours;
+  $\sigma_\psi$ is its spread.
+
+Each pair then gets its own multiplier, and the count is Poisson given it:
+
+$$
+g^f_{iw} \sim \mathrm{Gamma}(\alpha_f, \alpha_f), \qquad
+M_{iw} \mid g^f_{iw} \sim \mathrm{Poisson}\left(\lambda^0_{iw}\, g^f_{iw}\right).
+$$
+
+The multiplier has mean 1 and standard deviation $\mathrm{cv}_f = \alpha_f^{-1/2}$. It
+says how far the false tokens of this child and lemma stray from what the adult shares
+predict. $\mathrm{cv}_f = 0$ is plain Poisson.
+
+## Step 6. Real tokens
+
+Real tokens exist only from the onset month on. For onset $T_{iw} = k$ the expected
+number over the window is
+
+$$
+\lambda^1_{iw}(k) = c_{iw} \sum_{k' \ge k} N_{ik'}\, \exp\left(r_0 + r_1 \frac{t_{ik'} - 24}{6} + v_i\right),
+\qquad \lambda^1_{iw}(G_i + 1) = 0,
+$$
+
+$$
+c_{iw} = p_0\, \exp\left(\gamma_{c(w)}\right) \left(\frac{\pi_{iw}}{p_0}\right)^{b} .
+$$
+
+- $r_0$: log real tokens per adult token at 24 months, for a known noun whose adult
+  share is $p_0$; $r_1$: its change per 6 months.
+- $v_i$: child effect. $\gamma_c$: class offsets (nouns are the reference, $\gamma = 0$).
+- $b$: with $b = 1$ a child says a known word in proportion to how often the adults say
+  it. With $b < 1$ the child's usage is flatter across frequency than the adults'.
+
+Again each pair gets a multiplier:
+
+$$
+g^r_{iw} \sim \mathrm{Gamma}(\alpha_r, \alpha_r), \qquad
+R_{iw} \mid g^r_{iw}, T_{iw} \sim \mathrm{Poisson}\left(\lambda^1_{iw}(T_{iw})\, g^r_{iw}\right).
+$$
+
+$g^r_{iw}$ is the child's own taste for the word: a favourite word has $g^r$ well above
+1, and a known word the child rarely says has $g^r$ near 0. Its standard deviation is
+$\mathrm{cv}_r = \alpha_r^{-1/2}$.
+
+## Step 7. The transcript shows only the sum
+
+$$
+K_{iw} = M_{iw} + R_{iw} .
+$$
+
+Which tokens are real is not observed.
+
+## Step 8. Infant months
+
+At 11 months and under every child-labelled token is taken to be false. With $N^0_i$ the
+other speakers' tokens in those months and $t^0_i$ their token-weighted mean age,
+
+$$
+\mu^0_{iw} = \pi_{iw}\, \exp\left(h_{g(w)} + \sigma_\psi \psi_w\right) N^0_i\,
+\exp\left(f_0 + f_1 \frac{t^0_i - 24}{6} + u_i\right),
+$$
+
+$$
+g^{f0}_{iw} \sim \mathrm{Gamma}(\alpha_f, \alpha_f), \qquad
+K^0_{iw} \mid g^{f0}_{iw} \sim \mathrm{Poisson}\left(\mu^0_{iw}\, g^{f0}_{iw}\right).
+$$
+
+The infant months and the window draw separate multipliers for the same child and
+lemma. Children with no infant recordings contribute nothing here. Months 12 to 16 are
+not used.
+
+## The sequence in one place
+
+| drawn or set | gives | what it is |
+|:-------------|:------|:-----------|
+| $\xi_i$, $\kappa_i$ | $\theta_i(t)$ | ability |
+| $a$, $\beta$, $\tau$, $z_w$ | $\delta_w$ | difficulty (off-form; on-form fixed) |
+| $\varepsilon_{iw} \sim \mathrm{Logistic}(0, 1)$ | $T_{iw}$ | onset month |
+| $T_{iw}$, $e_0$, $e_1$ | $y_{iwa}$ | CDI answers (on-form) |
+| $f_0$, $f_1$, $u_i$, $h$, $\psi_w$, $g^f_{iw}$ | $M_{iw}$ | false tokens in the window |
+| $T_{iw}$, $r_0$, $r_1$, $v_i$, $\gamma$, $b$, $g^r_{iw}$ | $R_{iw}$ | real tokens in the window |
+| | $K_{iw} = M_{iw} + R_{iw}$ | observed count |
+| $f_0$, $f_1$, $u_i$, $h$, $\psi_w$, $g^{f0}_{iw}$ | $K^0_{iw}$ | infant-month count (observed) |
+
+# The likelihood {#sec-counts}
+
+The model has no parameter for any single child-and-lemma pair. The multipliers, the
+split of $K$ into real and false tokens, and the onset are all summed out.
+
+## Summing out the multipliers
+
+A Poisson count with a gamma multiplier of mean 1 and shape $\alpha$ is negative
+binomial. Write
+
+$$
+\mathrm{NB}(n \mid \lambda, \alpha) =
+\frac{\Gamma(\alpha + n)}{\Gamma(\alpha)\, n!}
+\left(\frac{\lambda}{\alpha + \lambda}\right)^{n}
+\left(\frac{\alpha}{\alpha + \lambda}\right)^{\alpha},
+$$
+
+with mean $\lambda$ and variance $\lambda + \lambda^2 / \alpha$. Then
+$M_{iw} \sim \mathrm{NB}(\lambda^0_{iw}, \alpha_f)$,
+$R_{iw} \mid T_{iw} = k \sim \mathrm{NB}(\lambda^1_{iw}(k), \alpha_r)$, and
+$K^0_{iw} \sim \mathrm{NB}(\mu^0_{iw}, \alpha_f)$.
+
+## Summing out the split
+
+Given the onset the two streams are independent, so the count is their convolution:
+
+$$
+P(K_{iw} = K \mid T_{iw} = k) = \sum_{j=0}^{K}
+\mathrm{NB}\left(j \mid \lambda^1_{iw}(k), \alpha_r\right)
+\mathrm{NB}\left(K - j \mid \lambda^0_{iw}, \alpha_f\right).
+$$
+
+For $K = 0$ this is a single term,
+$(1 + \lambda^1(k)/\alpha_r)^{-\alpha_r}\, (1 + \lambda^0/\alpha_f)^{-\alpha_f}$.
+For $k = G_i + 1$ (not known) $\lambda^1 = 0$ and only $j = 0$ contributes: all $K$
+tokens are false.
+
+*Numerical shortcut.* For pairs with $K \ge 100$ the sum is thinned: the 16 terms at
+each end are exact, and the middle is an integral over $j$ by the midpoint rule on a
+grid even in $\arcsin\sqrt{j / K}$ with about $4\sqrt{K}$ nodes. The error in a pair's
+log probability is at most 0.005 in the cases tested (`R/counts.R`,
+`tests/testthat/test-counts.R`).
+
+The earlier model replaced this sum, for $K > 0$, by one negative binomial matched to
+the mean and variance of the sum. That approximation accounted for most of its bias in
+the table.
+
+## Summing out the onset
+
+$$
+L_{iw} =
+\begin{cases}
+\displaystyle \sum_{k=1}^{G_i+1} q_{iwk}\;
+\prod_{a} P(y_{iwa} \mid T_{iw} = k)\;
+P(K_{iw} \mid T_{iw} = k) & \quad w \in \mathcal{J} \\[2.2ex]
+\displaystyle \sum_{k=1}^{G_i+1} q_{iwk}\; P(K_{iw} \mid T_{iw} = k) & \quad w \in \mathcal{W}
+\end{cases}
+$$
+
+The full likelihood is
+
+$$
+L = \prod_{i} \left[\, \prod_{w \in \mathcal{J} \cup \mathcal{W}} L_{iw}
+\;\prod_{w \in \mathcal{J} \cup \mathcal{W}} \mathrm{NB}\left(K^0_{iw} \mid \mu^0_{iw}, \alpha_f\right) \right],
+$$
+
+the second product only for children with infant recordings.
+
+Most off-form pairs have $K = 0$ (157,000 of 173,000 in the 34-child data). For those
+the sum over onsets has a closed form in the $F_{iwk}$, which the Stan code uses.
+
+## What identifies what
+
+The design is a chain.
+
+1. CDI answers on words of known difficulty locate each child's $\theta_i(t)$.
+2. The infant months show false tokens alone, which fixes $f_0$, $u_i$, $h$, $\psi_w$
+   and $\alpha_f$ without help from the knowledge model. $f_1$ carries the false rate
+   from infancy to the window.
+3. On-form words calibrate the production process ($r_0$, $r_1$, $v_i$, $\gamma$, $b$,
+   $\alpha_r$), because the CDI says roughly when each was learned.
+4. Off-form words have only tokens, so the same production process is run backwards to
+   infer $\delta_w$ and $s_{\mathrm{off}}$.
+
+False and real tokens are told apart as follows: a word the recogniser favours is
+over-produced by every child, infants included; a known word is produced only by
+children able enough to know it, and only after its onset.
+
+# Priors {#sec-priors}
+
+| parameter | prior | role |
+|:----|:--------|:-------------|
+| $\xi_i$ | $\mathrm{N}(-3, 3)$ | ability at 18 months |
+| $\kappa_i$ | $\mathrm{N}^+(11, 5)$ | growth rate |
+| $a_c$ | $\mathrm{N}(4, 3)$ | off-form difficulty at median rarity, by class |
+| $\beta_c$ | $\mathrm{N}^+(0.5, 0.5)$ | rarity slope, by class |
+| $\tau$ | $\mathrm{N}^+(0, 1.5)$ | word-to-word spread of off-form difficulty |
+| $z_w$ | $\mathrm{N}(0, 1)$ | off-form lemma deviations |
+| $s_{\mathrm{off}}$ | $\mathrm{LogNormal}(0, 0.5)$ | child-by-word spread, off-form (on-form: 1) |
+| $f_0$, $r_0$ | $\mathrm{N}(-2, 1)$ | log false and real rates at 24 months |
+| $f_1$ | $\mathrm{N}(0.3, 0.5)$ | change in the false rate per 6 months |
+| $r_1$ | $\mathrm{N}(0, 0.5)$ | change in the real rate per 6 months |
+| $u_i$ | $\mathrm{N}(0, 0.5)$ | child effect, false rate |
+| $v_i$ | $\mathrm{N}(0, 0.7)$ | child effect, real rate |
+| $h_g$, $\gamma_c$ | $\mathrm{N}(0, 0.5)$ | group and class offsets |
+| $\sigma_\psi$ | $\mathrm{N}^+(0, 1)$ | spread of lemma effects on the false rate |
+| $\psi_w$ | $\mathrm{N}(0, 1)$ | lemma effects on the false rate |
+| $b$ | $\mathrm{N}(1, 0.2)$ | frequency exponent of real usage |
+| $\mathrm{cv}_r$, $\mathrm{cv}_f$ | $\mathrm{N}^+(0, 1.5)$, at least 0.001 | sd of the multipliers; $\alpha = \mathrm{cv}^{-2}$ |
+| $e_0$ | $\mathrm{Beta}(1, 30)$ on $(0, 0.5)$ | false "produces" |
+| $e_1$ | $\mathrm{Beta}(2, 30)$ on $(0, 0.5)$ | missed word |
+
+$\mathrm{N}^+$ is a normal truncated at zero. The spreads of $u_i$ and $v_i$ are fixed,
+not estimated. The multiplier spreads are sampled as $\mathrm{cv}$ so that "no spread"
+is $\mathrm{cv} = 0$ and not an infinite shape.
+
+# Derived quantities
+
+## The score-to-total table
+
+Scores are counts of on-form lemmas out of 657, not raw CDI item scores. For a score
+$s$, find the ability $\theta^*_s$ at which the expected on-form count equals $s$, then
+count the off-form lemmas expected to be known there:
+
+$$
+\sum_{w \in \mathcal{J}} \mathrm{expit}\left(\theta^*_s - \delta_w\right) = s,
+\qquad
+\mathrm{off}(s) = \sum_{w \in \mathcal{W}} \mathrm{expit}\left(\frac{\theta^*_s - \delta_w}{s_{\mathrm{off}}}\right).
+$$
+
+$\mathrm{top}(s)$ is the same sum over the 1,000 most frequent off-form lemmas, the ones
+the transcripts can speak to. The estimated total vocabulary at score $s$ is
+$s + \mathrm{off}(s)$. A larger $s_{\mathrm{off}}$ flattens $\mathrm{off}(s)$: more
+off-form words at low scores and fewer at high ones.
+
+The table depends only on the on-form difficulties, $\delta_w$ for the off-form lemmas,
+and $s_{\mathrm{off}}$. The token model matters only through what it implies for those.
+
+## One child, one word {#sec-child}
+
+For a single child the model gives two different probabilities that the child knows
+lemma $w$ at grid month $k$.
+
+*Before seeing that word's data* (from ability and difficulty alone):
+
+$$
+F_{iwk} = \mathrm{expit}\left(\frac{\theta_i(t_{ik}) - \delta_w}{s_w}\right).
+$$
+
+*After seeing it* (given the parameters, the tokens and, on-form, the CDI answers):
+
+$$
+P(T_{iw} \le k \mid y_{iw\cdot}, K_{iw}) =
+\frac{\sum_{k' \le k} q_{iwk'}\, P(y_{iw\cdot} \mid k')\, P(K_{iw} \mid k')}
+     {\sum_{k'=1}^{G_i+1} q_{iwk'}\, P(y_{iw\cdot} \mid k')\, P(K_{iw} \mid k')} .
+$$
+
+The child's estimated vocabulary at month $k$ is the sum of the second quantity over
+lemmas; restricted to $\mathcal{W}$ it is the per-child counterpart of $\mathrm{off}(s)$.
+The first is a smooth function of difficulty. The second moves individual words up
+(tokens well above the false rate, or a "produces" answer) or down (no tokens for a
+word the adults say often).
+
+# Inputs treated as known {#sec-known}
+
+- **On-form difficulties** from Wordbank, with child-by-word spread 1.
+- **Adult word shares.** With $A_{iw}$ the adult tokens of $w$ around child $i$,
+  $A_i$ their total and $\bar p_w$ the pooled share,
+
+  $$
+  A_{iw} \sim \mathrm{Poisson}(A_i\, \pi_{iw}), \qquad
+  \pi_{iw} \sim \mathrm{Gamma}\left(k, k / \bar p_w\right), \qquad
+  \hat\pi_{iw} = \frac{A_{iw} + k}{A_i + k / \bar p_w},
+  $$
+
+  with $k$ fitted by maximum likelihood (`eb_adult_probs()` in `R/model_data.R`). The
+  model then uses $\hat\pi_{iw}$ as if it were exact. For rare lemmas and small
+  transcripts the estimate is poor.
+- **Other speakers' token totals** $N_{ik}$ and $N^0_i$.
+
+# Known gaps and approximations
+
+- **Adult word shares are plugged in.** In the earlier model this explained about half
+  of the recovery error at low scores. For this model it is being checked.
+- **Infants do produce some words.** Step 8 calls every infant-month token false. In
+  simulation, real infant tokens of about 1% made no difference to the full model.
+- **One kind of false token.** Step 5 covers speech that was not the child's. A token
+  where the child spoke and the recogniser wrote a different word should scale with the
+  child's own speech, and there is no term for it.
+- **The false rate after infancy is extrapolated** through $f_1$; it is observed alone
+  only at 11 months and under.
+- **Other children's speech** is counted with the adults' in $N_{ik}$; siblings are not
+  treated separately.
+- **Monthly grid.** Onset falls on a grid month, and real tokens count from the whole
+  onset month.
+- **One multiplier per pair for the whole window.** A child's taste for a word does not
+  change with age, and the false multiplier is redrawn only between infancy and the
+  window.
+- **The table is evaluated at one ability per score.** It ignores the spread of
+  abilities among children with the same score.
+- **The thinned sum** for pairs with 100 tokens or more (error at most 0.005 in a
+  pair's log probability).

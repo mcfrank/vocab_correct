@@ -2,6 +2,9 @@
 
 *Drafted with Claude Fable 5.2 from the code; not yet reviewed by a human.*
 
+**The current model is `stan/vocab_lemma_conv.stan`, written up in `docs/model.qmd`
+(PDF: `docs/model.pdf`). This file describes the earlier one and is kept for the record.**
+
 This describes `stan/vocab_lemma.stan` and the data that `R/model_data.R` and
 `R/fit_lemma.R` build for it. Where this file and the code disagree, the code is right.
 

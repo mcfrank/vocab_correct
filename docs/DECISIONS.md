@@ -738,7 +738,7 @@ rebuild without `--estimate-birth` and refit.
 
 - **Real data, full model (Mike, 2026-12-08: "Let's go ahead and fit the full
   dataset")**: the 34-child export (`data/babyview_v3`), whole lexicon (657 on-form,
-  6,000 off-form lemmas), `vocab_lemma_conv` with both spreads free, thinned sum, from
+  5,080 off-form lemmas), `vocab_lemma_conv` with both spreads free, thinned sum, from
   the code copy `~/vocab-correct-tb9` (code as at 9c7d13e).
   - Smoke test first (job 55226440, run `tb11_real_smoke`, 20 + 10 iterations at tree
     depth 5, `owners`): time a gradient and memory decide the chains, iterations and
@@ -749,10 +749,10 @@ rebuild without `--estimate-birth` and refit.
     `tb10_gf_ffree`; jobs 55226572 and 55226573, run `tb11_gf_estpa`). With the original
     model the estimates were a contributor to the table bias, not its cause (`v3d`).
   - Smoke test result: 290 ms a gradient (270 s for 930 steps a chain), 2.4 GB for two
-    chains. That is 1.7 times the larger bed for 12 times the off-form lemmas, so the
+    chains. That is 1.7 times the larger bed for 10 times the off-form lemmas, so the
     cost follows the pairs with tokens, not the lexicon. Its 30 unconverged iterations
     say nothing about the table.
-  - Fit submitted 20:50 PST (job 55227495, run `tb11_real`): 4 chains, 500 + 500, tree
+  - Fit submitted about 20:40 PST (job 55227495, run `tb11_real`): 4 chains, 500 + 500, tree
     depth capped at 8, `owners` with `--requeue`, 2-day limit. About 7 h if it needs the
     larger bed's step counts, 20 h at the cap. A preemption restarts it from scratch.
 
