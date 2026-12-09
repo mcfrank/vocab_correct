@@ -783,6 +783,15 @@ rebuild without `--estimate-birth` and refit.
     child's figure can show what is truly known. No change to the random stream.
   - Code copy on Sherlock for this: `~/vocab-correct-tb12` (tb9 plus the new R and
     scripts).
+  - Mike (2026-12-08): real children's figures may be rendered and looked at, with word
+    labels. The figure names the off-form lemmas with most tokens (panel 3) and those
+    most probably known (panel 4). They stay in `figs/children/`, out of the repo.
+  - Per-child posteriors for the real fit are queued to start when it ends (job
+    55232757, `--dependency=afterok:55227495`, from `~/vocab-correct-tb12`; do not change
+    that copy while it is queued). Output: `tb11_real/real_children.rds` on scratch.
+  - Real fit pace at 21:42 PST: iteration 50 of 1,000 after 61 min, still at the step
+    cap (74 s an iteration). It ends between about 03:00 and 17:00 on 2026-12-09,
+    depending on how far the step count falls after early warmup.
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
