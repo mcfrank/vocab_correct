@@ -24,6 +24,12 @@ Output (CSV, in --out)
 
 Lemma for a token: its lemma column if that is in the lexicon; otherwise the most common
 CHILDES stem for its surface form, if that is in the lexicon; otherwise none.
+
+With --score (a 0-100 column saying how sure a checker is that the target child said a
+child-labelled token; empty when the token was not judged), child_lemma_counts.csv keeps
+n and adds n_unjudged and one column per score band, named by the band's lower edge:
+with the default --bands 20,50,80 these are n_s0 (score < 20), n_s20, n_s50 and n_s80
+(score >= 80). The added columns sum to n.
 """
 
 import argparse
@@ -59,9 +65,23 @@ def resolve(lemma, form, lexicon, forms):
     return stem if stem in lexicon else None
 
 
+def band_names(bands):
+    """Column names for unjudged tokens and each score band."""
+    return ["n_unjudged"] + ["n_s%g" % b for b in (0, *bands)]
+
+
+def band_of(score, bands):
+    """Index into band_names(): 0 if the score is empty, else 1 + the band it falls in."""
+    if score is None or str(score).strip() == "":
+        return 0
+    return 1 + sum(float(score) >= b for b in bands)
+
+
 def export(tokens, out, lexicon, forms, child="child_id", age_days="age_days",
-           speaker="speaker", target="KCHI", adults=("FEM", "MAL"), word="word", lemma=None):
+           speaker="speaker", target="KCHI", adults=("FEM", "MAL"), word="word", lemma=None,
+           score=None, bands=(20, 50, 80)):
     child_n = collections.Counter()     # (child, month, lemma)
+    child_b = collections.Counter()     # (child, month, lemma, band index), with score only
     other_n = collections.Counter()     # (child, lemma, is_adult)
     totals = collections.defaultdict(lambda: [0, 0, 0, 0])
     n_rows = n_skipped = 0
@@ -84,14 +104,18 @@ def export(tokens, out, lexicon, forms, child="child_id", age_days="age_days",
             tot[1 if is_child else 3] += 1
             if is_child:
                 child_n[(kid, month, lem)] += 1
+                if score:
+                    child_b[(kid, month, lem, band_of(r[score], bands))] += 1
             else:
                 other_n[(kid, lem, r[speaker] in adults)] += 1
 
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "child_lemma_counts.csv"), "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["child_id", "age_month", "lemma", "n"])
-        w.writerows([*k, n] for k, n in sorted(child_n.items()))
+        names = band_names(bands) if score else []
+        w.writerow(["child_id", "age_month", "lemma", "n", *names])
+        w.writerows([*k, n, *(child_b[(*k, j)] for j in range(len(names)))]
+                    for k, n in sorted(child_n.items()))
     with open(os.path.join(out, "other_lemma_counts.csv"), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["child_id", "lemma", "n_adult", "n_other"])
@@ -113,6 +137,11 @@ def export(tokens, out, lexicon, forms, child="child_id", age_days="age_days",
         n_other_tokens_lexicon=sum(v[3] for v in totals.values()),
         n_lemmas_exported=len(exported), all_lemmas_in_lexicon=exported <= lexicon,
         lemma_column_used=lemma is not None, target_child_value=target, adult_values=list(adults))
+    if score:
+        manifest.update(score_column=score, score_bands=list(bands),
+                        n_child_tokens_lexicon_by_band={
+                            name: sum(n for k, n in child_b.items() if k[3] == j)
+                            for j, name in enumerate(band_names(bands))})
     with open(os.path.join(out, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
     return manifest
@@ -131,11 +160,14 @@ def main():
     ap.add_argument("--adult-values", default="FEM,MAL")
     ap.add_argument("--word", default="word")
     ap.add_argument("--lemma", default=None)
+    ap.add_argument("--score", default=None, help="0-100 score column for child-labelled tokens")
+    ap.add_argument("--bands", default="20,50,80", help="lower edges of the score bands above 0")
     a = ap.parse_args()
     manifest = export(a.tokens, a.out, load_lexicon(a.lexicon), load_forms(a.forms),
                       child=a.child, age_days=a.age_days, speaker=a.speaker,
                       target=a.target_child_value, adults=tuple(a.adult_values.split(",")),
-                      word=a.word, lemma=a.lemma)
+                      word=a.word, lemma=a.lemma, score=a.score,
+                      bands=tuple(float(b) for b in a.bands.split(",")))
     print(json.dumps(manifest, indent=2))
 
 

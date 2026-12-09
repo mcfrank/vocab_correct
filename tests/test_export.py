@@ -70,5 +70,36 @@ class ExportTest(unittest.TestCase):
         self.assertNotIn("sam", text)
 
 
+class ScoreBandTest(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        p = lambda n: os.path.join(self.d, n)
+        write(p("lex.csv"), ["lemma", "proper", "on_form"], [["dog", "FALSE", "TRUE"]])
+        write(p("forms.csv"), ["form", "stem", "n"], [["dogs", "dog", 9]])
+        write(p("tok.csv"), ["child_id", "age_days", "speaker", "word", "lemma", "kchi_score"],
+              [["bv01", 610, "KCHI", "dog", "dog", "0"],
+               ["bv01", 610, "KCHI", "dog", "dog", "19.9"],
+               ["bv01", 610, "KCHI", "dog", "dog", "20"],
+               ["bv01", 610, "KCHI", "dog", "dog", "50"],
+               ["bv01", 610, "KCHI", "dog", "dog", "100"],
+               ["bv01", 610, "KCHI", "dog", "dog", "95"],
+               ["bv01", 610, "KCHI", "dog", "dog", ""],      # not judged
+               ["bv01", 610, "FEM", "dog", "dog", ""]])
+        self.m = ex.export(p("tok.csv"), p("out"), ex.load_lexicon(p("lex.csv")),
+                           ex.load_forms(p("forms.csv")), lemma="lemma", score="kchi_score")
+        self.rows = read(os.path.join(p("out"), "child_lemma_counts.csv"))
+
+    def test_bands(self):
+        r = self.rows[0]
+        got = [int(r[c]) for c in ["n", "n_unjudged", "n_s0", "n_s20", "n_s50", "n_s80"]]
+        self.assertEqual(got, [7, 1, 2, 1, 1, 2])
+        self.assertEqual(self.m["n_child_tokens_lexicon_by_band"]["n_s80"], 2)
+
+    def test_band_of(self):
+        self.assertEqual([ex.band_of(x, (20, 50, 80)) for x in ["", None, "0", 49, 80]],
+                         [0, 0, 1, 2, 4])
+        self.assertEqual(ex.band_names((50,)), ["n_unjudged", "n_s0", "n_s50"])
+
+
 if __name__ == "__main__":
     unittest.main()

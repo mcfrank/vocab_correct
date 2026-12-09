@@ -852,6 +852,21 @@ rebuild without `--estimate-birth` and refit.
     `export_babyview_counts.py` extended to split child-labelled counts by score band,
     run there as before. Whether the verdict-split counts may leave ccn2 like the
     current export is Mike's decision (asked 2026-12-09).
+  - **Hand-off agreed** (that session, 2026-12-09): a private table on ccn2,
+    `/data2/mcfrank/tp_babyview/judge/full_2026_2/handoff_vocab/tokens_2026.2_judged.csv`
+    (about 12.6M rows, all 51 children, one row per `video_id`, `token_id`), with the
+    parsed-transcript columns on the fixed labels plus `kchi_score` (0-100, empty when
+    not judged), `kchi_heard`, `kchi_said` and `part`. Judged: child-labelled rows that
+    are alphabetic, have valid times and last 3 s or less (1.84M of about 1.97M), so
+    clitics such as "n't" stay unjudged. Path and row count to be confirmed by them.
+  - **Scripts ready for it**: `bv_build_tokens.py --transcript <table> --keep-cols
+    kchi_score` carries the score to `tokens.csv`; `export_babyview_counts.py --score
+    kchi_score` keeps `n` in `child_lemma_counts.csv` and adds `n_unjudged`, `n_s0`,
+    `n_s20`, `n_s50`, `n_s80` (bands by `--bands`, default 20, 50, 80). Without `--score`
+    the output is unchanged. Tested on synthetic tokens; the build script's main part
+    needs pandas and is exercised only on ccn2. Not yet run on real data. One recording
+    in 2026.2 kept its old id after a date fix, so its age from the id is off; not
+    handled.
   - **Sensitivity fit submitted** (job 55304826, run `tb13_real_s1`, about 13:43 PST,
     from `~/vocab-correct-tb9`): the same fit with `LEMMA_FIX_S=1`, the off-form spread
     fixed at the on-form value. It shows how much of the table, above all its low end,

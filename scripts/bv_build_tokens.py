@@ -1,4 +1,4 @@
-"""Build the token table for export_babyview_counts.py from the BabyView 2026.1 transcripts.
+"""Build the token table for export_babyview_counts.py from the BabyView transcripts.
 
 Adapted from tolerance-principle/docs/babyview/02_build_tokens.py. Differences: pseudonyms
 from an earlier build are kept (--key), children with no birth date in demogs.csv get an
@@ -10,7 +10,9 @@ Run on ccn2, where the protected transcripts live. Everything this writes stays 
 what export_babyview_counts.py writes are meant to leave the cluster.
 
 Steps
-  1. Read the merged, spaCy-parsed 2026.1 transcript (one row per spaCy token).
+  1. Read the merged, spaCy-parsed transcript (one row per spaCy token): the 2026.1
+     release by default, or --transcript (for example a 2026.2 table with a checker's
+     score column, which --keep-cols carries through to tokens.csv).
   2. Child = video_id prefix (S00xxxxxx); recording date = second field of video_id.
      Age in days = recording date - date_birth_rounded (demogs.csv; DOB is rounded to the
      1st or 15th, so ages are accurate to about +/- 1 week). With --estimate-birth, a
@@ -87,12 +89,16 @@ def main():
     ap.add_argument("--estimate-birth", action="store_true",
                     help="estimate missing birth dates from CDI age and completion date")
     ap.add_argument("--seed", type=int, default=20261130)
+    ap.add_argument("--transcript", default=TRANSCRIPT, help="parsed transcript table")
+    ap.add_argument("--keep-cols", default="",
+                    help="comma-separated extra columns to copy to tokens.csv (e.g. kchi_score)")
     a = ap.parse_args()
     out = os.path.join(a.work, "export")
     os.makedirs(out, exist_ok=True)
 
+    extra = [c for c in a.keep_cols.split(",") if c]
     cols = ["video_id", "speaker", "spacy_token_text", "spacy_token_lemma", "spacy_is_punct"]
-    t = pd.read_csv(TRANSCRIPT, usecols=cols, dtype=str)
+    t = pd.read_csv(a.transcript, usecols=cols + extra, dtype=str)
     t = t[t.spacy_is_punct.str.lower() != "true"].copy()
     parts = t.video_id.str.split("_", expand=True)
     t["subject_id"] = parts[0]
@@ -154,7 +160,7 @@ def main():
     tk = t[t.subject_num.isin(keep) & t.age_days.notna()].copy()
     tk["child_id"] = tk.subject_num.map(m)
     tk["age_days"] = tk.age_days.astype(int)
-    tk[["child_id", "age_days", "speaker", "spacy_token_text", "spacy_token_lemma"]].to_csv(
+    tk[["child_id", "age_days", "speaker", "spacy_token_text", "spacy_token_lemma", *extra]].to_csv(
         os.path.join(a.work, "tokens.csv"), index=False)
 
     ci = cdi_items[cdi_items.subject_num.isin(keep)].copy()
@@ -172,7 +178,7 @@ def main():
         children_with_estimated_birth=sorted(m[s] for s in est if s in keep),
         birth_estimate=est_summary,
         n_cdi_admins_selected=int(cdi_admins.subject_num.isin(keep).sum()),
-        min_words=a.min_words,
+        min_words=a.min_words, transcript=a.transcript, kept_columns=extra,
         n_tokens_written=int(len(tk)),
         words_all_sorted_selected=sorted(kept.n_words_all.astype(int).tolist()),
         frac_tokens_missing_age_selected=float(
