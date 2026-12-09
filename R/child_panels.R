@@ -1,0 +1,257 @@
+# One child at a time: what the data say about each lemma and what the model
+# (stan/vocab_lemma_conv.stan) concludes. Needs R/counts.R.
+
+#' The model's parameters as a list, from a named vector of values.
+#'
+#' @param x named numeric vector with Stan's names ("xi[1]", "s_off", "z_off[3]", ...):
+#'   one posterior draw, or a set of point values
+lemma_pars <- function(x) {
+  vec <- function(name) unname(x[startsWith(names(x), paste0(name, "["))])
+  c(lapply(c(xi = "xi", kappa = "kappa", u = "u", v = "v", a_off = "a_off",
+             beta_off = "beta_off", h_raw = "h_raw", c_raw = "c_raw", z_off = "z_off",
+             psi_on = "psi_raw_on", psi_off = "psi_raw_off"), vec),
+    as.list(x[c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
+                "alpha_r", "e0", "e1")]))
+}
+
+#' Point values of the parameters, from the summary of a fit.
+#'
+#' Posterior medians of the scalars and child effects, posterior means of the word
+#' effects. Probabilities computed from these are plug-in values, not posterior means,
+#' and they undercount: a lemma's difficulty is uncertain, the probability of knowing a
+#' hard lemma is convex in it, and the plug-in drops that uncertainty. In a simulated
+#' fit the plug-in off-form totals were 20% below the truth. Use `child_posterior()`.
+#'
+#' @param res a `<tag>_summary.rds` list (output of scripts/10_fit_lemma.R)
+lemma_point <- function(res) {
+  lemma_pars(c(stats::setNames(res$scalars$median, res$scalars$variable),
+               stats::setNames(res$children$median, res$children$variable),
+               res$z_off, res$psi_raw_on, res$psi_raw_off))
+}
+
+#' One child's lemmas: the data, and the probability that each is known.
+#'
+#' For every lemma the model sums over the month the child first produced it. This
+#' returns, at one grid month, the probability that the lemma is known by then: from the
+#' child's ability and the lemma's difficulty alone (`prior`), and given also the
+#' child's tokens of the lemma and, for on-form lemmas, the CDI answers (`post`).
+#'
+#' @param st output of `make_lemma_data()`
+#' @param p output of `lemma_pars()`: one posterior draw (or `lemma_point()`)
+#' @param i which child (row of `st`)
+#' @param k grid month at which knowledge is evaluated; default: the last CDI
+#' @param thin_from as in `two_stream_lpmf()`
+#' @return data frame, on-form lemmas first then off-form, in the order of `st`:
+#'   `on_form`, `cls`, `pA` (adult share), `K` (child-labelled tokens in the window),
+#'   `lam0` (expected false tokens), `asked` and `produces` (CDI at grid month `k`),
+#'   `prior`, `post`. Attributes: `age`, `k`.
+child_lemma_table <- function(st, p, i, k = NULL, thin_from = 100) {
+  g <- st$G[i]; g1 <- g + 1
+  ages <- st$age[i, seq_len(g)]
+  th <- p$xi[i] + p$kappa[i] * log((ages + 0.5) / st$a0)
+  N <- st$N[i, seq_len(g)]; agc <- (ages - 24) / 6
+  Fsum <- sum(N * exp(p$f0 + p$f1 * agc + p$u[i]))
+  R <- c(rev(cumsum(rev(N * exp(p$r0 + p$r1 * agc + p$v[i])))), 0)
+  C <- st$C
+  cc <- c(0, p$c_raw)
+
+  # CDI answers at each administration: "yes" answers given at grid month m are counted
+  # in column k of yk1 for every k <= m.
+  yes <- st$yk1[[i]][, seq_len(g), drop = FALSE] - st$yk1[[i]][, 2:g1, drop = FALSE]
+  no <- st$yk0[[i]][, seq_len(g), drop = FALSE] - st$yk0[[i]][, 2:g1, drop = FALSE]
+  admins <- which(colSums(yes + no) > 0)
+  if (is.null(k)) k <- max(admins)
+  ll_cdi <- (st$yk1[[i]] * log1p(-p$e1) + st$yk0[[i]] * log(p$e1) +
+               st$yu1[[i]] * log(p$e0) + st$yu0[[i]] * log1p(-p$e0))[, seq_len(g1), drop = FALSE]
+
+  K_off <- integer(st$W)
+  if (st$pe[i] >= st$ps[i]) {
+    idx <- st$ps[i]:st$pe[i]
+    K_off[st$p_lem[idx]] <- st$p_K[idx]
+  }
+  on <- data.frame(
+    on_form = TRUE, cls = st$cls_on, pA = st$pA_on[i, ], K = st$K_on[i, ],
+    delta = st$delta_on, s = 1,
+    ef = exp(c(0, p$h_raw[seq_len(C - 1)])[st$cls_on] + p$sigma_psi * p$psi_on),
+    asked = (yes + no)[, k] > 0, produces = yes[, k] > 0)
+  off <- data.frame(
+    on_form = FALSE, cls = st$cls_off, pA = st$pA_off[i, ], K = K_off,
+    delta = p$a_off[st$cls_off] + p$beta_off[st$cls_off] * st$rar_off + p$tau_off * p$z_off,
+    s = p$s_off,
+    ef = exp(p$h_raw[C - 1 + st$cls_off] + p$sigma_psi * p$psi_off),
+    asked = FALSE, produces = FALSE)
+  d <- rbind(on, off)
+  d$lam0 <- Fsum * d$pA * d$ef + 1e-12
+  cw <- st$p0 * exp(cc[d$cls]) * (d$pA / st$p0)^p$b
+  n_on <- nrow(on)
+
+  # rows: lemmas; columns: grid months (Fk) or candidate onsets (q, ll)
+  Fk <- stats::plogis(outer(1 / d$s, th) - d$delta / d$s)
+  q <- cbind(Fk[, 1], Fk[, -1, drop = FALSE] - Fk[, -g, drop = FALSE], 1 - Fk[, g])
+  lam1 <- outer(cw, R)
+  ll <- -p$alpha_f * log1p(d$lam0 / p$alpha_f) - p$alpha_r * log1p(lam1 / p$alpha_r)   # K = 0
+  for (w in which(d$K > 0)) {
+    ll[w, ] <- two_stream_lpmf(d$K[w], d$lam0[w], lam1[w, ], p$alpha_f, p$alpha_r, thin_from)
+  }
+  ll[seq_len(n_on), ] <- ll[seq_len(n_on), ] + ll_cdi
+  pr <- q * exp(ll - apply(ll, 1, max))
+  d$prior <- Fk[, k]
+  d$post <- rowSums(pr[, seq_len(k), drop = FALSE]) / rowSums(pr)
+  d$produces[!d$asked] <- NA
+  structure(d[c("on_form", "cls", "pA", "K", "lam0", "asked", "produces", "prior", "post")],
+            age = ages[k], k = k)
+}
+
+#' Posterior means of `child_lemma_table()` over draws.
+#'
+#' @param draws matrix of posterior draws (rows) with Stan's variable names as column
+#'   names; a hundred or so, evenly thinned, is enough
+#' @param children which children
+#' @return list with one data frame per child, as from `child_lemma_table()`, with
+#'   `lam0`, `prior` and `post` averaged over the draws
+child_posterior <- function(st, draws, children = seq_len(st$I), thin_from = 100) {
+  avg <- c("lam0", "prior", "post")
+  out <- vector("list", length(children))
+  for (r in seq_len(nrow(draws))) {
+    p <- lemma_pars(stats::setNames(as.numeric(draws[r, ]), colnames(draws)))
+    for (n in seq_along(children)) {
+      d <- child_lemma_table(st, p, children[n], thin_from = thin_from)
+      if (r == 1) out[[n]] <- d else out[[n]][avg] <- out[[n]][avg] + d[avg]
+    }
+  }
+  lapply(out, function(d) { d[avg] <- d[avg] / nrow(draws); d })
+}
+
+#' Rebuild the data of a fit from its summary, as scripts/10_fit_lemma.R built them.
+#'
+#' Needs the functions of R/lexicon.R, simulate.R, model_data.R, babyview_data.R,
+#' recover.R and fit_lemma.R, and the working directory at the repository root.
+#'
+#' @param res a `<tag>_summary.rds` list
+#' @param bv_dir the export directory (for a simulated fit, the one its design came from)
+#' @return list: `st` (the Stan data), `sd`, and for a simulated fit `known(i, age)`,
+#'   which lemmas (in the order of `child_lemma_table()`) child `i` truly knows at `age`
+lemma_data_of <- function(res, bv_dir) {
+  lexm <- prep_lexicon(utils::read.csv("data/lexicon.csv"), utils::read.csv("data/on_form_delta.csv"))
+  prior <- c(rho0_mean = 0, rho0_sd = 1, rho1_mean = 0, rho1_sd = 1)   # unused
+  n_off <- if (res$dims$W < sum(!lexm$on_form)) res$dims$W else NULL
+  n_on <- if (res$dims$J < sum(lexm$on_form)) res$dims$J else NULL
+  known <- NULL
+  if (!is.null(res$truth)) {
+    s <- simulate_rates(load_design_rates(bv_dir), lexm, res$truth$par,
+                        seed = as.integer(sub("sim", "", res$tag)))
+    sd <- make_stan_data(lexm, s$months, s$cdi, s$child_counts, s$adult_counts, prior,
+                         other_months = s$other_months)
+    st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
+    if (isTRUE(res$true_pA)) st <- use_true_pA(st, sd, s$truth$pA)
+    lx <- sd$info$lexm
+    ord <- c(which(lx$on_form)[st$on_keep], which(!lx$on_form)[st$off_keep])
+    par <- res$truth$par; tc <- res$truth$children
+    known <- function(i, age) {
+      tc$xi[i] + tc$kappa[i] * log((age + 0.5) / par$a0) - s$truth$delta[ord] >=
+        ifelse(lx$on_form[ord], 1, par$s_off) * s$truth$eps[i, ord]
+    }
+  } else {
+    bv <- load_babyview(bv_dir, lexm,
+                        utils::read.csv("data/childes_form_stem.csv", na.strings = NULL),
+                        utils::read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL))
+    mt <- utils::read.csv(file.path(bv_dir, "month_totals.csv"))
+    other <- data.frame(child_id = mt$child_id, age_month = mt$age_month,
+                        n_tokens = mt$n_other_lexicon)
+    sd <- make_stan_data(lexm, bv$months, bv$cdi, bv$child_counts, bv$adult_counts, prior,
+                         other_months = other)
+    st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
+  }
+  stopifnot(identical(st$off_keep, res$off_keep), st$I == res$dims$I)   # the fit's own data
+  list(st = st, sd = sd, known = known)
+}
+
+#' Four stacked panels for one child, lemmas ordered by adult share.
+#'
+#' Every lemma has the same width, so in the bottom panel the area under the bars is the
+#' expected number of lemmas known.
+#'
+#' @param d output of `child_lemma_table()`; an optional logical column `known` (the
+#'   truth, for simulated data) is drawn as a rug above the bottom panel
+#' @param title text for the top of the figure
+#' @return a patchwork object
+plot_child_panels <- function(d, title = NULL) {
+  age <- attr(d, "age")
+  d <- d[order(-d$pA), ]
+  d$rank <- seq_len(nrow(d))
+  d$form <- factor(ifelse(d$on_form, "on the CDI form", "off the form"),
+                   c("on the CDI form", "off the form"))
+  cols <- c("on the CDI form" = "#0072B2", "off the form" = "#D55E00")
+  tot <- sum(d$K)
+  d$share <- d$K / tot
+  ylim <- range(c(d$pA, d$share[d$K > 0], 0.5 / tot))
+  lw <- 0.2
+  base <- ggplot2::theme_minimal(base_size = 10) +
+    ggplot2::theme(panel.grid.minor = ggplot2::element_blank(),
+                   panel.grid.major.x = ggplot2::element_blank(),
+                   plot.title = ggplot2::element_text(size = 10, face = "plain"),
+                   plot.subtitle = ggplot2::element_text(size = 8, colour = "grey35"),
+                   legend.position = "none", axis.title.x = ggplot2::element_blank())
+  xs <- ggplot2::scale_x_continuous(expand = c(0.005, 0), limits = c(0, nrow(d) + 1),
+                                    labels = scales::comma)
+  ylog <- ggplot2::scale_y_log10(limits = ylim, labels = scales::label_log())
+  # yend is an aesthetic so that the log scale transforms it like y
+  seg <- function(data, y, yend) {
+    ggplot2::geom_segment(ggplot2::aes(x = rank, xend = rank, y = {{ y }}, yend = yend,
+                                       colour = form), data = data, linewidth = lw)
+  }
+  colour <- ggplot2::scale_colour_manual(values = cols, drop = FALSE)
+
+  p1 <- ggplot2::ggplot(d) + seg(d, pA, yend = ylim[1]) + ylog + xs + colour + base +
+    ggplot2::labs(y = "share of tokens",
+                  title = "1. Speech around the child: each lemma's share of other speakers' tokens",
+                  subtitle = "blue: on the CDI form; orange: off the form")
+
+  asked <- d[d$asked, ]
+  p2 <- ggplot2::ggplot(d) +
+    ggplot2::geom_segment(ggplot2::aes(x = rank, xend = rank, y = 0, yend = 0.12),
+                          data = asked[!asked$produces, ], colour = "grey60", linewidth = lw) +
+    ggplot2::geom_segment(ggplot2::aes(x = rank, xend = rank, y = 0, yend = 1),
+                          data = asked[asked$produces, ], colour = cols[[1]], linewidth = lw) +
+    ggplot2::scale_y_continuous(limits = c(0, 1), breaks = c(0, 1)) + xs + base +
+    ggplot2::labs(y = "checked",
+                  title = sprintf("2. CDI at %g months: %d of %d lemmas asked are checked",
+                                  age, sum(asked$produces), nrow(asked)),
+                  subtitle = "tall bar: checked; grey tick: asked and not checked; blank: not on the form")
+
+  tok <- d[d$K > 0, ]
+  p3 <- ggplot2::ggplot(d) + seg(tok, share, yend = ylim[1]) +
+    ggplot2::geom_line(ggplot2::aes(rank, pmax(lam0 / tot, ylim[1])), colour = "black",
+                       linewidth = 0.25, alpha = 0.6) +
+    ylog + xs + colour + base +
+    ggplot2::labs(y = "share of tokens",
+                  title = sprintf("3. Child-labelled tokens in the transcripts: %s tokens of %s lemmas",
+                                  format(tot, big.mark = ","), format(nrow(tok), big.mark = ",")),
+                  subtitle = "black line: the false tokens the model expects for each lemma, on the same scale; lemmas with no token are blank")
+
+  n_form <- function(x, on) sum(x[d$on_form == on])
+  sub4 <- sprintf("expected lemmas known: %.0f of %d on the form, %.0f of %s off the form; black line: before seeing each lemma's own data (average of 100 neighbours)",
+                  n_form(d$post, TRUE), sum(d$on_form), n_form(d$post, FALSE),
+                  format(sum(!d$on_form), big.mark = ","))
+  d$prior_smooth <- as.numeric(stats::filter(d$prior, rep(1 / 100, 100), sides = 2))
+  p4 <- ggplot2::ggplot(d) + seg(d, post, yend = 0) +
+    ggplot2::geom_line(ggplot2::aes(rank, prior_smooth), data = d[!is.na(d$prior_smooth), ],
+                       colour = "black", linewidth = 0.4) +
+    ggplot2::scale_y_continuous(breaks = c(0, 0.5, 1)) + xs + colour + base +
+    ggplot2::theme(axis.title.x = ggplot2::element_text()) +
+    ggplot2::labs(y = "P(known)", x = "lemmas, from most to least frequent in the speech around this child",
+                  title = sprintf("4. Model: probability that the child knows each lemma at %g months", age),
+                  subtitle = sub4)
+  if (!is.null(d$known)) {
+    p4 <- p4 +
+      ggplot2::geom_segment(ggplot2::aes(x = rank, xend = rank, y = 1.04, yend = 1.12),
+                            data = d[d$known, ], colour = "grey20", linewidth = lw) +
+      ggplot2::labs(subtitle = sprintf("%s\nrug above: truly known in the simulation (%d on the form, %d off)",
+                                       sub4, n_form(d$known, TRUE), n_form(d$known, FALSE)))
+  }
+  patchwork::wrap_plots(p1, p2, p3, p4, ncol = 1, heights = c(1, 0.6, 1, 1.2)) +
+    patchwork::plot_annotation(
+      title = title,
+      caption = "Figure drafted with Claude Fable 5.2; not yet reviewed by a human.",
+      theme = ggplot2::theme(plot.title = ggplot2::element_text(size = 12)))
+}

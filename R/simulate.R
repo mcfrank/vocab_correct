@@ -173,7 +173,8 @@ sim_params_rates <- function() {
 #'
 #' @param null_max_age last infant month, as in `make_stan_data()`
 #' @return tidy tables as for `simulate_data()`, plus `other_months`; `truth$pA` holds each
-#'   child's true adult word probabilities (children x lemmas, named)
+#'   child's true adult word probabilities (children x lemmas, named) and `truth$eps` each
+#'   child's quirk for each lemma (known at an age when ability - difficulty >= spread * eps)
 simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, null_max_age = 11) {
   set.seed(seed)
   W <- nrow(lexm)
@@ -188,7 +189,7 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
 
   kids <- sort(unique(design$admins$child_id))
   months_out <- list(); cdi_out <- list(); cc_out <- list(); ac_out <- list(); kt <- list()
-  pa_out <- list()
+  pa_out <- list(); eps_out <- list()
   for (id in kids) {
     om <- design$other[design$other$child_id == id & design$other$n_tokens > 0, ]
     ad <- design$admins[design$admins$child_id == id, ]
@@ -197,6 +198,7 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
     u <- stats::rnorm(1, 0, par$sd_u); v <- stats::rnorm(1, 0, par$sd_v)
     e <- stats::rlogis(W)
     known_at <- function(age) xi + kappa * log((age + 0.5) / par$a0) - delta >= s_w * e
+    eps_out[[length(eps_out) + 1]] <- e
 
     for (a in seq_len(nrow(ad))) {
       on <- if (ad$form[a] == "WG") lexm$on_wg else lexm$on_form
@@ -239,5 +241,7 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
        other_months = design$other,
        truth = list(par = par, delta = delta, children = do.call(rbind, kt),
                     pA = matrix(unlist(pa_out), length(kids), W, byrow = TRUE,
-                                dimnames = list(kids, lexm$lemma))))
+                                dimnames = list(kids, lexm$lemma)),
+                    eps = matrix(unlist(eps_out), length(kids), W, byrow = TRUE,
+                                 dimnames = list(kids, lexm$lemma))))
 }
