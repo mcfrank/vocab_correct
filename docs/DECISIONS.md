@@ -823,7 +823,16 @@ rebuild without `--estimate-birth` and refit.
     few child-labelled tokens is read as known, where a misattributed adult utterance or
     a transcription error is more likely. The false-token term treats lemmas as
     independent, so it cannot represent a whole misattributed utterance.
+  - The model puts 81% of all child-labelled tokens down to other speakers (expected
+    false tokens 414,539 of 513,038; the same share on and off the form). Whether that
+    is true of these transcripts needs an outside check (hand-checked speaker labels or
+    a diarisation confidence); nothing in the fit can tell a false token from a real one
+    except the CDI.
   - `newest_csvs()` (`R/fit_lemma.R`) now picks the newest run's CSVs in both scripts.
+  - **Sensitivity fit submitted** (job 55304826, run `tb13_real_s1`, about 13:43 PST,
+    from `~/vocab-correct-tb9`): the same fit with `LEMMA_FIX_S=1`, the off-form spread
+    fixed at the on-form value. It shows how much of the table, above all its low end,
+    comes from the wide fitted spread. About 12 h, longer if preempted.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
