@@ -31,6 +31,7 @@ if (!is.null(x$tables)) {
   tables <- lapply(seq_len(dat$st$I), function(i) {
     d <- child_lemma_table(dat$st, p, i)
     if (sim) d$known <- dat$known(i, attr(d, "age"))
+    d$lemma <- dat$lemmas
     d
   })
   run <- basename(dirname(normalizePath(args[1]))); tag <- x$tag

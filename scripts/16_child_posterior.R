@@ -34,6 +34,7 @@ tables <- child_posterior(dat$st, draws)
 if (sim) {
   for (i in seq_along(tables)) tables[[i]]$known <- dat$known(i, attr(tables[[i]], "age"))
 }
+for (i in seq_along(tables)) tables[[i]]$lemma <- dat$lemmas
 out <- sub("_summary\\.rds$", "_children.rds", args[1])
 saveRDS(list(tables = tables, run = basename(dirname(normalizePath(args[1]))), tag = res$tag,
              n_draws = nrow(draws), simulated = sim), out)

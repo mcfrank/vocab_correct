@@ -122,6 +122,12 @@ child_posterior <- function(st, draws, children = seq_len(st$I), thin_from = 100
   lapply(out, function(d) { d[avg] <- d[avg] / nrow(draws); d })
 }
 
+# Rows of the lexicon in the order of `child_lemma_table()`: on-form, then off-form.
+lemma_order <- function(sd, st) {
+  lx <- sd$info$lexm
+  c(which(lx$on_form)[st$on_keep], which(!lx$on_form)[st$off_keep])
+}
+
 #' Rebuild the data of a fit from its summary, as scripts/10_fit_lemma.R built them.
 #'
 #' Needs the functions of R/lexicon.R, simulate.R, model_data.R, babyview_data.R,
@@ -129,8 +135,9 @@ child_posterior <- function(st, draws, children = seq_len(st$I), thin_from = 100
 #'
 #' @param res a `<tag>_summary.rds` list
 #' @param bv_dir the export directory (for a simulated fit, the one its design came from)
-#' @return list: `st` (the Stan data), `sd`, and for a simulated fit `known(i, age)`,
-#'   which lemmas (in the order of `child_lemma_table()`) child `i` truly knows at `age`
+#' @return list: `st` (the Stan data), `sd`, `lemmas` (the lemma strings in the order of
+#'   `child_lemma_table()`), and for a simulated fit `known(i, age)`: which of them child
+#'   `i` truly knows at `age`
 lemma_data_of <- function(res, bv_dir) {
   lexm <- prep_lexicon(utils::read.csv("data/lexicon.csv"), utils::read.csv("data/on_form_delta.csv"))
   prior <- c(rho0_mean = 0, rho0_sd = 1, rho1_mean = 0, rho1_sd = 1)   # unused
@@ -145,7 +152,7 @@ lemma_data_of <- function(res, bv_dir) {
     st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
     if (isTRUE(res$true_pA)) st <- use_true_pA(st, sd, s$truth$pA)
     lx <- sd$info$lexm
-    ord <- c(which(lx$on_form)[st$on_keep], which(!lx$on_form)[st$off_keep])
+    ord <- lemma_order(sd, st)
     par <- res$truth$par; tc <- res$truth$children
     known <- function(i, age) {
       tc$xi[i] + tc$kappa[i] * log((age + 0.5) / par$a0) - s$truth$delta[ord] >=
@@ -163,7 +170,7 @@ lemma_data_of <- function(res, bv_dir) {
     st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
   }
   stopifnot(identical(st$off_keep, res$off_keep), st$I == res$dims$I)   # the fit's own data
-  list(st = st, sd = sd, known = known)
+  list(st = st, sd = sd, lemmas = sd$info$lexm$lemma[lemma_order(sd, st)], known = known)
 }
 
 #' Four stacked panels for one child, lemmas ordered by adult share.
@@ -172,10 +179,13 @@ lemma_data_of <- function(res, bv_dir) {
 #' expected number of lemmas known.
 #'
 #' @param d output of `child_lemma_table()`; an optional logical column `known` (the
-#'   truth, for simulated data) is drawn as a rug above the bottom panel
+#'   truth, for simulated data) is drawn as a rug above the bottom panel; an optional
+#'   column `lemma` gives word labels
 #' @param title text for the top of the figure
+#' @param n_label with a `lemma` column: how many off-form lemmas to name in panel 3
+#'   (the ones with most tokens) and in panel 4 (the ones most probably known)
 #' @return a patchwork object
-plot_child_panels <- function(d, title = NULL) {
+plot_child_panels <- function(d, title = NULL, n_label = 12) {
   age <- attr(d, "age")
   d <- d[order(-d$pA), ]
   d$rank <- seq_len(nrow(d))
@@ -242,6 +252,21 @@ plot_child_panels <- function(d, title = NULL) {
     ggplot2::labs(y = "P(known)", x = "lemmas, from most to least frequent in the speech around this child",
                   title = sprintf("4. Model: probability that the child knows each lemma at %g months", age),
                   subtitle = sub4)
+  if (!is.null(d$lemma) && n_label > 0) {
+    lab <- function(data, y, by) {
+      off <- data[!data$on_form, ]
+      off <- off[order(-off[[by]]), ][seq_len(min(n_label, nrow(off))), ]
+      ggrepel::geom_text_repel(ggplot2::aes(rank, .data[[y]], label = lemma), data = off,
+                               size = 2.6, colour = "grey10", min.segment.length = 0,
+                               segment.size = 0.2, max.overlaps = Inf, seed = 1,
+                               bg.color = "white", bg.r = 0.15)
+    }
+    p3 <- p3 + lab(tok, "share", "K") +
+      ggplot2::labs(subtitle = paste0(p3$labels$subtitle, "; named: the off-form lemmas with most tokens"))
+    p4 <- p4 + lab(d, "post", "post")
+    sub4 <- paste0(sub4, "; named: the off-form lemmas most probably known")
+    p4 <- p4 + ggplot2::labs(subtitle = sub4)
+  }
   if (!is.null(d$known)) {
     p4 <- p4 +
       ggplot2::geom_segment(ggplot2::aes(x = rank, xend = rank, y = 1.04, yend = 1.12),
