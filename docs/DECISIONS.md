@@ -699,6 +699,36 @@ rebuild without `--estimate-birth` and refit.
   (55197885-55197894, run `tb10_gf_ffree`); a few hours each if they need about 40
   steps a draw as on the small bed. The original model on this bed (data set 1, Poisson
   false tokens) gave 119 / 56 at the middle score and 298 / 199 at the top.
+- **Larger bed, results (2026-12-08, data sets 2-4; data set 1 was preempted once and
+  is still running)**: the full model recovers the table. No divergences, no tree-depth
+  hits, E-BFMI 0.72-0.84, 63-64 steps a draw, 206-222 min a fit (2 chains). Off-form
+  lemmas known, posterior median / truth, with the 90% interval at the top score:
+
+  | on-form score | 50 | 100 | 200 | 300 | 400 | 500 | 550 | 600 | 630 | 90% at 630 |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | data set 2 | 4 / 1 | 8 / 2 | 18 / 7 | 31 / 15 | 48 / 28 | 77 / 56 | 101 / 83 | 145 / 135 | 194 / 202 | 127-283 |
+  | data set 3 | 1 / 1 | 3 / 2 | 9 / 7 | 17 / 14 | 31 / 28 | 56 / 55 | 79 / 82 | 121 / 133 | 178 / 199 | 114-257 |
+  | data set 4 | 1 / 1 | 3 / 2 | 9 / 6 | 18 / 14 | 31 / 27 | 55 / 55 | 78 / 81 | 119 / 131 | 172 / 197 | 104-251 |
+
+  All 27 cells are inside their 90% intervals. The table over the most frequent off-form
+  lemmas (`top_tab`) is covered in 26 of 27 cells; its top-score medians are 54 / 65,
+  60 / 68 and 50 / 67.
+  - Parameters (median, 90% interval; truth): `alpha_f` 1.96, 2.05, 2.02 (2);
+    `alpha_r` 0.62, 0.56, 0.63 (0.6); `r0` -2.11, -2.01, -1.78 (-1.90); `s_off` 1.81
+    (1.03-2.87), 1.34 (0.68-2.17), 1.45 (0.66-2.33) (1.3; prior median 1). All eleven
+    quantities checked (these, `f0`, `tau_off`, `b`, `a_off`) are inside their 90%
+    intervals in all three fits.
+  - `s_off` moves off its prior median here, which it did not on the small bed (mean
+    1.01 over sixteen data sets). The low `r0` of the small bed (-2.19) is not visible
+    (mean -1.97), though three fits cannot rule out a bias of that size.
+  - Read with care: three data sets. The top-score median is below the truth in all
+    three (by 4-13%, about half a posterior sd each), which is not evidence of a bias on
+    its own. Intervals stay wide: about 150 words at the top score with 23 children.
+  - Mixing of the slow directions is thin at 2 x 400 draws: worst R-hat 1.04-1.05 and
+    bulk ESS 46-51, on `f0` and the lemma-group offsets of the false rate (`h_raw`). The table itself has
+    R-hat at most 1.009 and ESS of 389 or more.
+  - Cost: 3.5 h a fit on `owners` at 173 ms a gradient. The full lexicon and the real
+    data will be several times that unless the per-gradient cost comes down.
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
