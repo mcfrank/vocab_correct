@@ -859,6 +859,9 @@ rebuild without `--estimate-birth` and refit.
     not judged), `kchi_heard`, `kchi_said` and `part`. Judged: child-labelled rows that
     are alphabetic, have valid times and last 3 s or less (1.84M of about 1.97M), so
     clitics such as "n't" stay unjudged. Path and row count to be confirmed by them.
+  - **Mike (2026-12-09): the score-split lemma counts may leave ccn2 the same way as the
+    current count export** (pseudonymised children, lexicon lemmas only, by child and
+    month, kept out of the repo).
   - **Scripts ready for it**: `bv_build_tokens.py --transcript <table> --keep-cols
     kchi_score` carries the score to `tokens.csv`; `export_babyview_counts.py --score
     kchi_score` keeps `n` in `child_lemma_counts.csv` and adds `n_unjudged`, `n_s0`,
