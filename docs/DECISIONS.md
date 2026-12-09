@@ -756,6 +756,34 @@ rebuild without `--estimate-birth` and refit.
     depth capped at 8, `owners` with `--requeue`, 2-day limit. About 7 h if it needs the
     larger bed's step counts, 20 h at the cap. A preemption restarts it from scratch.
 
+- **Model write-up and single-child figure (Mike, 2026-12-08)**:
+  - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
+    likelihood, priors and derived quantities of `vocab_lemma_conv` in math.
+    `docs/MODEL.md` describes the earlier model.
+  - Figure (`R/child_panels.R`, `scripts/15_child_panels.R`): four stacked panels with
+    the lemmas in one order, most to least frequent in the speech around the child:
+    adult shares; CDI answers at the last administration; the child-labelled token
+    shares, with the false tokens the model expects; the probability that each lemma is
+    known. Equal width per lemma, so the area of the last panel is the expected
+    vocabulary. Output goes to `figs/children/`, git-ignored.
+  - **Per-child probabilities must be averaged over posterior draws.** Plugging in
+    posterior medians (and posterior means of the lemma effects) undercounts: the
+    difficulty of a single off-form lemma is barely identified (the sd of the posterior
+    means of `z_off` is 0.10, against 1 for the effects themselves), and the probability
+    of knowing a hard lemma is convex in difficulty. In `tb10_gf_ffree` data set 3 the
+    plug-in off-form total over the 23 children is 1,283, against 1,666 truly known
+    (1,619 from the true parameters, so the calculation is right). Averaged over 100
+    draws (`scripts/16_child_posterior.R`, job 55231309, under 7 min) it is 1,643;
+    correlation with the truth across children 0.99, mean absolute error 8 lemmas, and
+    the per-lemma probabilities are calibrated (lemmas given 0.2-0.4 are known 29% of
+    the time, 0.6-0.8: 74%).
+  - Seeing a lemma's own tokens moves single lemmas, not the total: the off-form total
+    before and after is the same (1,643).
+  - The simulator's truth now keeps each child's quirks (`truth$eps`), so a simulated
+    child's figure can show what is truly known. No change to the random stream.
+  - Code copy on Sherlock for this: `~/vocab-correct-tb12` (tb9 plus the new R and
+    scripts).
+
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
 - **What**: the 679 word births of the Speechome child (Roy et al. 2015, 9-25 months;
