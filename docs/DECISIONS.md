@@ -829,6 +829,13 @@ rebuild without `--estimate-birth` and refit.
     a diarisation confidence); nothing in the fit can tell a false token from a real one
     except the CDI.
   - `newest_csvs()` (`R/fit_lemma.R`) now picks the newest run's CSVs in both scripts.
+  - Mike (2026-12-09): the child transcripts are being refined, with a model-based
+    accuracy check of the child-labelled speech under way in a separate effort; it will
+    take a while. So the outside check exists in progress, and no further real-data
+    conclusions should be drawn from the current counts. Useful from that check, as
+    aggregates or as rebuilt counts: for each child-labelled utterance a verdict (child,
+    other speaker, unclear), giving the share confirmed by age and child (against the
+    model's 81% false) and per-lemma counts from confirmed utterances only.
   - **Sensitivity fit submitted** (job 55304826, run `tb13_real_s1`, about 13:43 PST,
     from `~/vocab-correct-tb9`): the same fit with `LEMMA_FIX_S=1`, the off-form spread
     fixed at the on-form value. It shows how much of the table, above all its low end,
