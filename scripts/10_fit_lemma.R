@@ -87,7 +87,7 @@ st$thin_from <- as.integer(Sys.getenv("LEMMA_THIN_FROM", "100"))   # the same
 cat("model:", model, " fix_s:", st$fix_s, " fix_f:", st$fix_f, "\n")
 reuse <- Sys.getenv("LEMMA_REUSE_CHAINS")
 if (nzchar(reuse)) {
-  files <- sort(list.files(csv_dir, "\\.csv$", full.names = TRUE))
+  files <- newest_csvs(csv_dir)
   files <- files[as.integer(strsplit(reuse, ",")[[1]])]
   cat("summarising existing chains:", basename(files), sep = "\n  ")
   fit <- as_cmdstan_fit(files)

@@ -249,3 +249,14 @@ test_that("simulate_rates can drop the real tokens of the infant months", {
   expect_true(all(m$n_without <= m$n_with))
   expect_lt(sum(m$n_without), sum(m$n_with))
 })
+
+test_that("newest_csvs keeps only the newest run's files", {
+  d <- tempfile(); dir.create(d)
+  f <- c("m-202612082040-1-8b694a.csv", "m-202612082040-2-8b694a.csv",
+         "m-202612090050-1-81d108.csv", "m-202612090050-2-81d108.csv")
+  file.create(file.path(d, f))
+  expect_equal(basename(newest_csvs(d)), f[3:4])
+  file.create(file.path(d, "other.csv"))
+  expect_equal(length(newest_csvs(d)), 5)
+  expect_equal(newest_csvs(tempfile()), character(0))
+})

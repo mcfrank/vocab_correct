@@ -133,6 +133,19 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
 LEMMA_SCALARS <- c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
                    "alpha_r", "cv_f", "cv_r", "e0", "e1", "a_off", "beta_off", "h_raw", "c_raw")
 
+#' The sampler CSVs of the newest run in a directory, sorted (so the k-th is chain k).
+#'
+#' A requeued fit starts again and leaves the first attempt's partial CSVs beside the new
+#' ones; cmdstanr names both `<model>-<yyyymmddhhmm>-<chain>-<id>.csv`. Files not named that
+#' way are all returned.
+newest_csvs <- function(dir) {
+  files <- sort(list.files(dir, "\\.csv$", full.names = TRUE))
+  pat <- "^.*-([0-9]{12})-[0-9]+-[0-9a-f]+\\.csv$"
+  if (!length(files) || !all(grepl(pat, basename(files)))) return(files)
+  stamp <- sub(pat, "\\1", basename(files))
+  files[stamp == max(stamp)]
+}
+
 #' Sample from the model.
 #'
 #' @param mod model compiled with `stanc_options = list("O1")` (see the model's header)

@@ -776,6 +776,55 @@ rebuild without `--estimate-birth` and refit.
     tree-depth hits. Mixing of `f0` is thin with two chains (R-hat 1.05 and 1.11, ESS 62
     and 26); the table cells have R-hat at most 1.003. Two data sets only.
 
+- **Real data, full model: result (2026-12-09; `tb11_real`, 11.9 h)**. Not a usable
+  table yet.
+  - **One chain stuck.** Chain 1 settled in another region during early warmup: log
+    density about -151,020 against -149,400 for chains 2 to 4 (sd 87 within a chain), and
+    all 153 divergences. There `alpha_r` is 7.9 and `alpha_f` 0.93; in the other three
+    0.37 and 2.30. With all four chains R-hat is up to 1.65. Summarised again from
+    chains 2 to 4 (`LEMMA_REUSE_CHAINS=2,3,4`, job 55302721; per-child job 55302722);
+    the four-chain outputs are kept as `real_summary_4chain.rds` and
+    `real_children_4chain.rds`.
+  - **Three chains**: no divergences or tree-depth hits, E-BFMI 0.83 to 1.00, table
+    R-hat at most 1.017 (ESS at least 437). `f0` mixes thinly (R-hat 1.12, ESS 20), and
+    one child-level parameter has R-hat 1.13.
+  - **Table** (`results/lemma_table_tb11_real.csv`), off-form lemmas at on-form scores
+    50, 100, 200, 300, 630: 182, 288, 465, 632, 1,863 (90% at 300: 591 to 680). The
+    original model (`v3c`) gave 134, 219, 366, 512, 1,684, and the Speechome child 11,
+    38, 83, 164 up to 300. So the model that removed the recovery bias in simulation
+    moves the real table up, further from the hand-checked child.
+  - **Parameters**: `s_off` 2.27 (2.11 to 2.46), `tau_off` 3.89, `alpha_r` 0.37, `alpha_f`
+    2.30, `r0` -1.11, `r1` -0.21, `b` 0.70, `e0` 0.009, `e1` 0.070. The simulations assumed
+    `s_off` 1.3 and `tau_off` 1, with a table near the Speechome child, so they did not
+    test this regime.
+  - **Why the low end is not credible.** Six of the 34 children have no transcript
+    tokens, among them four of the five lowest CDI scores, so the table below about 100
+    is the fitted curve's tail, not data. With `s_off` 2.27 every one of the 5,080
+    off-form lemmas keeps a small probability at any age: a child with 8 lemmas checked
+    at 15 months is given 55 off-form lemmas.
+  - **The tokens carry little information about knowledge** (per-child tables, pooled;
+    `real_children.rds`, 100 draws from three chains):
+    - Off-form child-lemma pairs with any token: 15,523. False-token types the model
+      expects: about 14,100. Of the 26,035 expected known off-form pairs, 73% have no
+      token; the per-child off-form total before and after seeing each lemma's own
+      tokens is nearly the same.
+    - Without the model, in the 22 children with at least 4,000 child-labelled tokens and
+      for lemmas with adult share between 1e-5 and 1e-3: a lemma's share of
+      child-labelled tokens over its share of other speakers' tokens is 1.24 if checked
+      on the CDI, 0.82 if asked and not checked, 0.96 if off the form. The chance of any
+      token is 0.73, 0.52 and 0.34 (the off-form lemmas are rarer within the band).
+    - So the child-labelled stream follows the adult frequencies whether or not the
+      child is reported to say the word, and a reported word gets about 1.5 times the
+      tokens of an unreported one. The off-form count rests on that margin and on the
+      model's form, not on seeing the words.
+  - Real children's figures drawn (`figs/children/tb11_real_real_child*.png`, 34,
+    git-ignored). In the two looked at, some of the off-form lemmas "most probably known"
+    for a child with a low CDI score are not plausible early words: a rare lemma with a
+    few child-labelled tokens is read as known, where a misattributed adult utterance or
+    a transcription error is more likely. The false-token term treats lemmas as
+    independent, so it cannot represent a whole misattributed utterance.
+  - `newest_csvs()` (`R/fit_lemma.R`) now picks the newest run's CSVs in both scripts.
+
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
     likelihood, priors and derived quantities of `vocab_lemma_conv` in math.

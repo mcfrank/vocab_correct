@@ -20,7 +20,7 @@ res <- readRDS(args[1])
 sim <- !is.null(res$truth)
 dat <- lemma_data_of(res, Sys.getenv("LEMMA_DATA", if (sim) "data/babyview" else "data/babyview_v3"))
 
-files <- sort(list.files(sub("_summary\\.rds$", "_csv", args[1]), "\\.csv$", full.names = TRUE))
+files <- newest_csvs(sub("_summary\\.rds$", "_csv", args[1]))
 if (nzchar(res$reused_chains)) files <- files[as.integer(strsplit(res$reused_chains, ",")[[1]])]
 vars <- c("xi", "kappa", "u", "v", "a_off", "beta_off", "h_raw", "c_raw", "z_off",
           "psi_raw_on", "psi_raw_off", "tau_off", "s_off", "sigma_psi", "f0", "f1", "r0",
