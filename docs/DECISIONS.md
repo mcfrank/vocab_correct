@@ -736,6 +736,19 @@ rebuild without `--estimate-birth` and refit.
   - Cost: 3.5 h a fit on `owners` at 173 ms a gradient. The full lexicon and the real
     data will be several times that unless the per-gradient cost comes down.
 
+- **Real data, full model (Mike, 2026-12-08: "Let's go ahead and fit the full
+  dataset")**: the 34-child export (`data/babyview_v3`), whole lexicon (657 on-form,
+  6,000 off-form lemmas), `vocab_lemma_conv` with both spreads free, thinned sum, from
+  the code copy `~/vocab-correct-tb9` (code as at 9c7d13e).
+  - Smoke test first (job 55226440, run `tb11_real_smoke`, 20 + 10 iterations at tree
+    depth 5, `owners`): time a gradient and memory decide the chains, iterations and
+    time limit of the fit.
+  - The real fit must use estimated adult word probabilities; every recovery fit of this
+    model so far was given the true ones (`LEMMA_TRUE_PA=1`). So two larger-bed
+    simulations without that setting run alongside (data sets 1 and 2, otherwise as
+    `tb10_gf_ffree`; jobs 55226572 and 55226573, run `tb11_gf_estpa`). With the original
+    model the estimates were a contributor to the table bias, not its cause (`v3d`).
+
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
 - **What**: the 679 word births of the Speechome child (Roy et al. 2015, 9-25 months;
