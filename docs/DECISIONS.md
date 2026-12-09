@@ -748,6 +748,13 @@ rebuild without `--estimate-birth` and refit.
     simulations without that setting run alongside (data sets 1 and 2, otherwise as
     `tb10_gf_ffree`; jobs 55226572 and 55226573, run `tb11_gf_estpa`). With the original
     model the estimates were a contributor to the table bias, not its cause (`v3d`).
+  - Smoke test result: 290 ms a gradient (270 s for 930 steps a chain), 2.4 GB for two
+    chains. That is 1.7 times the larger bed for 12 times the off-form lemmas, so the
+    cost follows the pairs with tokens, not the lexicon. Its 30 unconverged iterations
+    say nothing about the table.
+  - Fit submitted 20:50 PST (job 55227495, run `tb11_real`): 4 chains, 500 + 500, tree
+    depth capped at 8, `owners` with `--requeue`, 2-day limit. About 7 h if it needs the
+    larger bed's step counts, 20 h at the cap. A preemption restarts it from scratch.
 
 ## One hand-checked child: the Speechome word births (2026-12-07)
 
