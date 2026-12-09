@@ -755,6 +755,17 @@ rebuild without `--estimate-birth` and refit.
   - Fit submitted about 20:40 PST (job 55227495, run `tb11_real`): 4 chains, 500 + 500, tree
     depth capped at 8, `owners` with `--requeue`, 2-day limit. About 7 h if it needs the
     larger bed's step counts, 20 h at the cap. A preemption restarts it from scratch.
+  - It was preempted once and restarted from scratch at 00:50 PST on 2026-12-09
+    (`sacct` start time); at 08:00 it was at iteration 850 of 1,000.
+  - **Estimated adult shares do not move the table** (`tb11_gf_estpa`, data sets 1 and
+    2, against `tb10_gf_ffree` on the same data with the true shares). Off-form median
+    (truth) at score 500: 73 against 62 (56) and 77 against 77 (56); at 630: 257 against
+    267 (199) and 186 against 194 (202). All 36 table cells are inside their 90%
+    intervals in both. `alpha_f` 1.95 and 1.90 (true shares: 2.01, 1.96; truth 2), so the
+    estimation noise shows up as slightly more false-token dispersion, as it should;
+    `alpha_r`, `r0`, `s_off` unchanged within their intervals. No divergences or
+    tree-depth hits. Mixing of `f0` is thin with two chains (R-hat 1.05 and 1.11, ESS 62
+    and 26); the table cells have R-hat at most 1.003. Two data sets only.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
