@@ -757,6 +757,15 @@ rebuild without `--estimate-birth` and refit.
     larger bed's step counts, 20 h at the cap. A preemption restarts it from scratch.
   - It was preempted once and restarted from scratch at 00:50 PST on 2026-12-09
     (`sacct` start time); at 08:00 it was at iteration 850 of 1,000.
+  - **A requeued fit leaves the first attempt's partial sampler CSVs in `<tag>_csv/`.**
+    The fit summarises only its own chains, but `scripts/16_child_posterior.R` reads
+    every CSV in that directory. Before the per-child job could start, the four partial
+    files of the preempted attempt (`...-202612082040-*`, warmup only) were moved to
+    `tb11_real/preempted_csv/`. To fix in the script: read only the files of the newest
+    run stamp.
+  - At 09:07 chain 1 had finished (7.8 h) and chains 2 and 4 were past 87%, at 56 to 63
+    steps a draw. Chain 3 was at 69% with a smaller step size (0.050 against 0.054 to
+    0.060) and 127 steps a draw, so it ends about three hours after the others.
   - **Estimated adult shares do not move the table** (`tb11_gf_estpa`, data sets 1 and
     2, against `tb10_gf_ffree` on the same data with the true shares). Off-form median
     (truth) at score 500: 73 against 62 (56) and 77 against 77 (56); at 630: 257 against
