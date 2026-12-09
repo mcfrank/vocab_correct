@@ -836,6 +836,22 @@ rebuild without `--estimate-birth` and refit.
     aggregates or as rebuilt counts: for each child-labelled utterance a verdict (child,
     other speaker, unclear), giving the share confirmed by age and child (against the
     model's 81% false) and per-lemma counts from confirmed utterances only.
+  - **What the transcript-check session reported (2026-12-09; preliminary, one coder,
+    small samples)**: a pass over BabyView 2026.2 scores each child-labelled word 0-100
+    for "the target child said it" (about 94% of child-labelled tokens are judged). At 18
+    months and up about a third of child-labelled words are the target child's; judge
+    precision 0.71-0.87, recall 0.80-0.87. Under 18 months 58-68% of accepted words are
+    real. So the verdict is a noisy label, not a confirmation. It does not find child
+    speech labelled as someone else. The model's 81% false is in the same range.
+  - **The current counts are on old speaker labels.** The transcription pipeline fixed
+    how words get speaker labels: 7% of the old child-labelled words lose the label and
+    8% of the new set are new. Our export comes from the released 2026.1 table, so every
+    real-data fit so far is on the old labels. 2026.2 also adds recordings.
+  - **Planned hand-off** (proposed to that session): a private token-level table on
+    ccn2 in the parsed-transcript layout with the score added; `bv_build_tokens.py` and
+    `export_babyview_counts.py` extended to split child-labelled counts by score band,
+    run there as before. Whether the verdict-split counts may leave ccn2 like the
+    current export is Mike's decision (asked 2026-12-09).
   - **Sensitivity fit submitted** (job 55304826, run `tb13_real_s1`, about 13:43 PST,
     from `~/vocab-correct-tb9`): the same fit with `LEMMA_FIX_S=1`, the off-form spread
     fixed at the on-form value. It shows how much of the table, above all its low end,
