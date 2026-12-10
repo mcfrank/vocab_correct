@@ -1057,6 +1057,38 @@ rebuild without `--estimate-birth` and refit.
   - `docs/model.qmd` revised for Mike's queries: symbol table, slower steps 2, 3 and 5,
     three schematic figures (`scripts/17_model_figures.R`, `docs/model_figs/`), a plate
     diagram, and a section on the low end.
+  - **Rating predictor and informed word spread: built** (Mike, 2026-12-09: "Yes,
+    build it"). In `vocab_lemma_conv` and `vocab_lemma_miss`, off-form difficulty is now
+    `a[class] + beta[class] * rarity + g_aoa * x + tau_off * z`, where x is the log of
+    the Kuperman rating, centred at the median off-form lemma (`aoa_feature()`,
+    `data/kuperman_aoa.csv` built by `data-raw/build_aoa.R`; 4,877 lexicon lemmas
+    rated). An unrated lemma (19% off-form) gets the value predicted from its class and
+    log frequency, so the rating adds nothing for it. Without `LEMMA_AOA` x is 0 and
+    the model is the old one.
+    - Log rating, not the raw rating: on the form, with class and frequency, R2 is 0.494
+      against 0.476 (residual sd 1.555 against 1.581), and ability is linear in log
+      age. Slope on the form 3.74 (se 0.33) per log year. Off-form x runs from -1.0 to
+      0.7 (5% to 95%: -0.43 to 0.34), so at that slope the rating moves a typical lemma
+      by about a logit; the on-form median is 0.49 below the off-form median (1.8
+      logits). The rating's leverage is modest; the prior on the spread is the larger
+      change.
+    - Priors by setting: `LEMMA_G_PRIOR` (default normal(3.7, 1), at least 0) and
+      `LEMMA_TAU_PRIOR` (default the old half-normal(0, 1.5); "1.55,0.3" is the on-form
+      residual sd).
+    - The ratings file is not committed (third-party norms; git-ignored) until Mike
+      says whether a subset may sit in the public repo. The build script is.
+    - Runs (code copy `~/vocab-correct-tb16`, e4ae257; smoke test 55360365, the rest
+      start only if it succeeds): recovery on the larger bed with a simulated slope of
+      3 and the default spread prior (`tb16_aoa_sim`, data sets 1 and 2: 55360371,
+      55360373); real data, v4 accepted tokens, rating and spread prior
+      normal(1.55, 0.3), with `s_off` free (`tb16_v4_acc_aoa`, 55360374) and fixed at 1
+      (`tb16_v4_acc_aoa_s1`, 55360377). The second is the real-data version of the
+      "on-form spreads" row of the illustration above. Compare both with
+      `tb14_v4_acc` (same data, no rating, old prior).
+    - Caveat: the old prior already put 3.9 at 2.6 sd, and the fit went there, so the
+      tokens pull hard for a wide spread. An informed prior overrides that pull; it
+      does not explain it. Watch where the fit strains instead (false-token rate,
+      `alpha_r`, the per-child token fit).
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
