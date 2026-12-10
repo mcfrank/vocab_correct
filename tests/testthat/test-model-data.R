@@ -199,6 +199,8 @@ test_that("the word-level data split every off-form pair into zero or positive c
   expect_equal(c(ic$cv_r, dim(ic$cv_f)), c(1, 1))
   sl$fix_f <- 1L
   expect_null(lemma_init(sl, "vocab_lemma_conv")()$cv_f)
+  im <- lemma_init(sl, "vocab_lemma_miss")()
+  expect_equal(c(length(im$mu_m), length(im$eta_m), im$cv_r), c(sl$C, sl$I, 1))
 
   # On-form pairs with tokens, by child, for the exact-count model.
   Kn <- sl$K_on
@@ -248,6 +250,30 @@ test_that("simulate_rates can drop the real tokens of the infant months", {
   expect_false(anyNA(m$n_with))        # nothing appears that was not there before
   expect_true(all(m$n_without <= m$n_with))
   expect_lt(sum(m$n_without), sum(m$n_with))
+})
+
+test_that("simulate_rates can make parents miss lemmas at every administration", {
+  des <- design
+  des$other <- rbind(des$other, data.frame(child_id = c("a", "b"), age_month = 8, n_tokens = 4000))
+  par <- sim_params_rates()
+  base <- simulate_rates(des, lexm, par, seed = 5)
+  par0 <- par; par0$sd_m <- 1            # no miss rate: nothing extra is drawn
+  expect_identical(simulate_rates(des, lexm, par0, seed = 5)$cdi, base$cdi)
+  expect_true(all(base$truth$children$eta_m == 0))
+  par$m_miss <- c(1, 0, 0, 0)            # every noun is missed, nothing else
+  s <- simulate_rates(des, lexm, par, seed = 5)
+  noun <- lexm$lemma[lexm$cls == 1]
+  expect_true(all(s$cdi$produces[s$cdi$lemma %in% noun] == 0))
+  expect_identical(s$cdi[c("child_id", "age_month", "lemma")], base$cdi[c("child_id", "age_month", "lemma")])
+})
+
+test_that("reported_at discounts the true count by misses and one-off errors", {
+  d <- c(-2, 0, 2)
+  expect_equal(reported_at(c(-1, 3), d), vapply(c(-1, 3), function(t) sum(plogis(t - d)), 0))
+  expect_equal(reported_at(1, d, m = 0.25), 0.75 * sum(plogis(1 - d)))
+  expect_equal(reported_at(1, d, m = c(1, 0, 0)), sum(plogis(1 - d[2:3])))
+  p <- plogis(1 - d)
+  expect_equal(reported_at(1, d, e0 = 0.1, e1 = 0.2), sum(0.8 * p + 0.1 * (1 - p)))
 })
 
 test_that("newest_csvs keeps only the newest run's files", {

@@ -17,6 +17,17 @@ off_at <- function(th_score, delta_off, s_off, keep = TRUE) {
   vapply(th_score, function(t) sum(stats::plogis((t - delta_off) / s_off) * keep), 0)
 }
 
+#' Expected on-form count a parent reports at each ability.
+#'
+#' @param m persistent miss probability of each on-form lemma (never reported if missed)
+#' @param e0,e1 one-off error rates: yes for an unknown lemma, no for a known one
+reported_at <- function(th_score, delta_on, m = 0, e0 = 0, e1 = 0) {
+  vapply(th_score, function(t) {
+    p <- stats::plogis(t - delta_on)
+    sum((1 - m) * (p * (1 - e1) + (1 - p) * e0))
+  }, 0)
+}
+
 #' Indices of an evenly spaced sample across the frequency ranking.
 #'
 #' @param p probabilities of the lemmas to sample from
@@ -102,7 +113,8 @@ use_true_pA <- function(st, sd, pA) {
 #'
 #' @param model which Stan file: "vocab_lemma"; "vocab_lemma_pois" (no count spreads);
 #'   "vocab_lemma_exact" (no `alpha_f`; a log taste for each pair with tokens) or
-#'   "vocab_lemma_conv" (spreads `cv_r` and, unless `st$fix_f` is 1, `cv_f`). In the
+#'   "vocab_lemma_conv" (spreads `cv_r` and, unless `st$fix_f` is 1, `cv_f`) or
+#'   "vocab_lemma_miss" (the same plus persistent CDI misses: `mu_m`, `sigma_m`, `eta_m`). In the
 #'   last three `s_off` is `s_par`, present only when `st$fix_s` is 0.
 lemma_init <- function(st, model = "vocab_lemma") function() {
   j <- function(n, sd = 0.1) stats::rnorm(n, 0, sd)
@@ -122,16 +134,22 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
     init$lg_off <- j(st$nP)
     init$lg_on <- j(st$nPn)
   }
-  if (model == "vocab_lemma_conv") {
+  if (model %in% c("vocab_lemma_conv", "vocab_lemma_miss")) {
     init$alpha_r <- NULL
     init$cv_r <- 1
     if (st$fix_f == 0) init$cv_f <- array(1, dim = 1)
+  }
+  if (model == "vocab_lemma_miss") {
+    init$mu_m <- -2 + j(st$C)
+    init$sigma_m <- 0.5
+    init$eta_m <- j(st$I)
   }
   init
 }
 
 LEMMA_SCALARS <- c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
-                   "alpha_r", "cv_f", "cv_r", "e0", "e1", "a_off", "beta_off", "h_raw", "c_raw")
+                   "alpha_r", "cv_f", "cv_r", "e0", "e1", "m", "sigma_m", "a_off", "beta_off",
+                   "h_raw", "c_raw")
 
 #' The sampler CSVs of the newest run in a directory, sorted (so the k-th is chain k).
 #'
@@ -166,11 +184,13 @@ sample_lemma <- function(mod, st, output_dir, seed = 1, chains = 4,
 summarise_lemma <- function(fit) {
   sp <- posterior::as_draws_df(fit$sampler_diagnostics())
   lemma_mean <- function(v) colMeans(posterior::as_draws_matrix(fit$draws(v)))
+  has <- function(v) intersect(v, fit$metadata()$stan_variables)
+  tabs <- has(c("off_tab", "top_tab", "rep_tab"))
   list(
-    scalars = fit$summary(intersect(LEMMA_SCALARS, fit$metadata()$stan_variables)),
-    children = fit$summary(c("xi", "kappa", "u", "v")),
-    table = posterior::as_draws_matrix(fit$draws(c("off_tab", "top_tab"))),
-    table_summary = fit$summary(c("off_tab", "top_tab")),
+    scalars = fit$summary(has(LEMMA_SCALARS)),
+    children = fit$summary(has(c("xi", "kappa", "u", "v", "eta_m"))),
+    table = posterior::as_draws_matrix(fit$draws(tabs)),
+    table_summary = fit$summary(tabs),
     z_off = lemma_mean("z_off"), psi_raw_on = lemma_mean("psi_raw_on"),
     psi_raw_off = lemma_mean("psi_raw_off"),
     diagnostics = fit$diagnostic_summary(quiet = TRUE),

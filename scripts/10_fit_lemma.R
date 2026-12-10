@@ -22,6 +22,10 @@
 # with the last three, LEMMA_FIX_S=1 fixes the off-form spread s_off at 1, and with
 # vocab_lemma_conv LEMMA_FIX_F=1 leaves the false tokens Poisson, and LEMMA_THIN_FROM (100)
 # is the token count from which a pair's sum over splits is thinned (1000000000: never).
+# vocab_lemma_miss is vocab_lemma_conv plus persistent CDI misses; LEMMA_M_PRIOR ("-1.5,1.5")
+# is the normal prior (mean, sd) on the logit of a typical parent's miss rate, and for
+# simulated data LEMMA_SIM_MISS (0; one rate or four, by class) and LEMMA_SIM_MISS_SD (0.7)
+# set the simulated rate and the spread of parents.
 # LEMMA_CHILD_N (real data; default "n") names the columns of child_lemma_counts.csv summed
 # into the child-labelled counts: "n_s50,n_s80" is the tokens a checker accepted.
 # LEMMA_REUSE_CHAINS (for example "1,2") does not sample: it summarises those chains' CSVs
@@ -57,6 +61,11 @@ if (what == "sim") {
   if (nzchar(Sys.getenv("LEMMA_SIM_ALPHA"))) par$alpha <- as.numeric(Sys.getenv("LEMMA_SIM_ALPHA"))
   if (nzchar(Sys.getenv("LEMMA_SIM_ALPHA_F"))) par$alpha_f <- as.numeric(Sys.getenv("LEMMA_SIM_ALPHA_F"))
   if (Sys.getenv("LEMMA_SIM_INFANT_REAL") == "0") par$infant_real <- FALSE
+  if (nzchar(Sys.getenv("LEMMA_SIM_MISS"))) {
+    par$m_miss <- rep_len(as.numeric(strsplit(Sys.getenv("LEMMA_SIM_MISS"), ",")[[1]]), 4)
+    par$sd_m <- as.numeric(Sys.getenv("LEMMA_SIM_MISS_SD", "0.7"))
+    cat("simulated persistent miss rate by class:", par$m_miss, " parent sd:", par$sd_m, "\n")
+  }
   cat("simulated gamma shapes: real tokens", par$alpha, " false tokens", par$alpha_f, "\n")
   sim <- simulate_rates(load_design_rates(bv_dir), lexm, par, seed = seed)
   sd <- make_stan_data(lexm, sim$months, sim$cdi, sim$child_counts, sim$adult_counts, prior,
@@ -69,7 +78,9 @@ if (what == "sim") {
   d_true <- sim$truth$delta[!sd$info$lexm$on_form][st$off_keep]
   truth <- list(par = par, children = sim$truth$children,
                 off_tab = off_at(st$th_score, d_true, par$s_off),
-                top_tab = off_at(st$th_score, d_true, par$s_off, st$top))
+                top_tab = off_at(st$th_score, d_true, par$s_off, st$top),
+                rep_tab = reported_at(st$th_score, st$delta_on, par$m_miss[st$cls_on],
+                                      par$e0, par$e1))
 } else {
   bv <- load_babyview(bv_dir, lexm,
                       read.csv("data/childes_form_stem.csv", na.strings = NULL),
@@ -84,7 +95,9 @@ if (what == "sim") {
 }
 
 model <- Sys.getenv("LEMMA_MODEL", "vocab_lemma")
-stopifnot(model %in% c("vocab_lemma", "vocab_lemma_pois", "vocab_lemma_exact", "vocab_lemma_conv"))
+stopifnot(model %in% c("vocab_lemma", "vocab_lemma_pois", "vocab_lemma_exact", "vocab_lemma_conv",
+                       "vocab_lemma_miss"))
+st$m_prior <- as.numeric(strsplit(Sys.getenv("LEMMA_M_PRIOR", "-1.5,1.5"), ",")[[1]])   # vocab_lemma_miss only
 st$fix_s <- as.integer(Sys.getenv("LEMMA_FIX_S", "0"))   # not read by vocab_lemma
 st$fix_f <- as.integer(Sys.getenv("LEMMA_FIX_F", "0"))   # read by vocab_lemma_conv only
 st$thin_from <- as.integer(Sys.getenv("LEMMA_THIN_FROM", "100"))   # the same
@@ -117,6 +130,8 @@ print(res$diagnostics)
 print(as.data.frame(res$scalars[c("variable", "median", "q5", "q95", "rhat", "ess_bulk")]),
       digits = 3, row.names = FALSE)
 tab <- as.data.frame(res$table_summary[c("variable", "median", "q5", "q95", "rhat")])
-if (!is.null(truth)) tab$truth <- round(c(truth$off_tab, truth$top_tab))
+if (!is.null(truth)) {
+  tab$truth <- round(unlist(truth[unique(sub("\\[.*", "", tab$variable))]))
+}
 print(tab, digits = 4, row.names = FALSE)
 cat("seconds per chain:", if (is.null(res$time)) NA else round(res$time$chains$total), " leapfrog steps:", res$leapfrog, "\n")

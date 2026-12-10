@@ -157,7 +157,9 @@ sim_params_rates <- function() {
     alpha = 0.6,                            # gamma shape of a child's taste for a word (real tokens)
     alpha_f = Inf,                          # gamma shape of the false-token spread (Inf: Poisson)
     infant_real = TRUE,                     # FALSE: no real tokens in the infant months
-    e0 = 0.01, e1 = 0.05, adult_sd = 0.7, p0 = 1e-4
+    e0 = 0.01, e1 = 0.05, adult_sd = 0.7, p0 = 1e-4,
+    m_miss = c(0, 0, 0, 0),                 # persistent CDI miss rate of a typical parent, by class
+    sd_m = 0                                # spread of parents on the logit of that rate
   )
 }
 
@@ -170,6 +172,10 @@ sim_params_rates <- function() {
 #' one draw for the infant months (up to `null_max_age`) and another for later months.
 #' With `par$infant_real = FALSE` the real tokens of the infant months are dropped after
 #' they are drawn, so every other count is the same as with the default.
+#' With any `par$m_miss` above 0, each child's parent persistently misses some lemmas (no at
+#' every administration): lemma of class c with probability
+#' `plogis(qlogis(m_miss[c]) + eta_m)`, `eta_m ~ N(0, sd_m)` per child. With all `m_miss` at
+#' 0 nothing extra is drawn, so the output is the same as before.
 #'
 #' @param null_max_age last infant month, as in `make_stan_data()`
 #' @return tidy tables as for `simulate_data()`, plus `other_months`; `truth$pA` holds each
@@ -199,11 +205,17 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
     e <- stats::rlogis(W)
     known_at <- function(age) xi + kappa * log((age + 0.5) / par$a0) - delta >= s_w * e
     eps_out[[length(eps_out) + 1]] <- e
+    eta_m <- 0; missed <- rep(FALSE, W)
+    if (any(par$m_miss > 0)) {
+      eta_m <- stats::rnorm(1, 0, par$sd_m)
+      missed <- stats::runif(W) < stats::plogis(stats::qlogis(par$m_miss[lexm$cls]) + eta_m)
+    }
 
     for (a in seq_len(nrow(ad))) {
       on <- if (ad$form[a] == "WG") lexm$on_wg else lexm$on_form
       z <- known_at(ad$age_month[a])[on]
       y <- ifelse(z, stats::runif(sum(on)) > par$e1, stats::runif(sum(on)) < par$e0)
+      y[missed[on]] <- FALSE
       cdi_out[[length(cdi_out) + 1]] <- data.frame(
         child_id = id, age_month = ad$age_month[a], lemma = lexm$lemma[on],
         produces = as.integer(y))
@@ -234,7 +246,8 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
       cc_out[[length(cc_out) + 1]] <- data.frame(
         child_id = id, age_month = age, lemma = lexm$lemma, n = n)[n > 0, ]
     }
-    kt[[length(kt) + 1]] <- data.frame(child_id = id, xi = xi, kappa = kappa, u = u, v = v)
+    kt[[length(kt) + 1]] <- data.frame(child_id = id, xi = xi, kappa = kappa, u = u, v = v,
+                                       eta_m = eta_m)
   }
   list(months = do.call(rbind, months_out), cdi = do.call(rbind, cdi_out),
        child_counts = do.call(rbind, cc_out), adult_counts = do.call(rbind, ac_out),
