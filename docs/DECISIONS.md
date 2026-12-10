@@ -875,6 +875,53 @@ rebuild without `--estimate-birth` and refit.
     fixed at the on-form value. It shows how much of the table, above all its low end,
     comes from the wide fitted spread. About 12 h, longer if preempted.
 
+- **Rebuild on the judged 2026.2 table (2026-12-09; `data/babyview_v4/`, git-ignored;
+  built in `/data2/mcfrank/vocab_correct/v4` on ccn2 with `run_v4.sh`)**:
+  - Table confirmed complete by the transcript-check session: 12,575,011 rows, speaker
+    values FEM, KCHI, MAL, OCH, unknown on the fixed labels, 1,839,032 child-labelled
+    rows scored. Same 34 children and pseudonyms as v3, same birth-date estimates for
+    four; CDI answers identical to v3.
+  - **What came out**: 1,807,151 child-labelled tokens (v3: 960,121), 1,723,600 in the
+    lexicon; other speakers 9.4M lexicon tokens (v3: 6.1M). Child-labelled lexicon
+    tokens by score: under 20: 869,529; 20-50: 35,480; 50-80: 13,206; 80 and over:
+    702,854; not judged: 102,531. Accepted (50 or more) of judged, by age: under 12
+    months 21%, 12-17: 26%, 18-21: 32%, 22-25: 40%, 26-29: 54%, 30 and over: 65%.
+  - **Ages agree with the checker's own table** (built from registry dates): scored
+    tokens per child are equal for 29 of 34 children (the rest differ by 3 to 321 tokens
+    with no age here); 6% of tokens fall in the neighbouring month; a child's mean month
+    is 0 to 0.19 lower here. For the four children with estimated birth dates the
+    difference is 0.01, -0.08, -0.13 and -0.57 months. So the registry has ages for
+    those four; using it would replace the estimates (not done).
+  - **Does the checker's verdict separate known from unknown words?** Child share of a
+    lemma over its adult share, lemmas with adult share 1e-5 to 1e-3, children with at
+    least 2,000 tokens in the stream, by the parent's answer at the last CDI:
+
+    | stream | last CDI | checked | not checked | off-form | checked / not |
+    |---|---|---|---|---|---|
+    | all child-labelled | 28+ mo | 1.27 | 0.79 | 0.91 | 1.60 |
+    | all child-labelled | under 28 | 1.44 | 0.89 | 0.96 | 1.62 |
+    | accepted | 28+ mo | 1.55 | 0.73 | 0.89 | 2.11 |
+    | accepted | under 28 | 1.89 | 1.01 | 0.93 | 1.88 |
+    | rejected | 28+ mo | 0.99 | 0.78 | 0.92 | 1.27 |
+    | rejected | under 28 | 1.12 | 0.86 | 0.95 | 1.31 |
+
+    The verdict carries information (accepted separates better than rejected), but
+    accepted tokens of words the parent does not check still come at 0.7 to 1.0 times
+    the adult frequency. With a judge precision near 0.87 that cannot all be false
+    accepts. Candidates: the child repeating words just heard, parents not checking
+    words the child says, and transcribed words that follow adult frequency when the
+    child said something else. Not resolved; it means even the accepted stream is far
+    from a list of the child's own words as the CDI sees them.
+  - **Loader option** `child_n` (`load_babyview()`, env `LEMMA_CHILD_N`): which columns
+    of `child_lemma_counts.csv` make the child-labelled count. Model data: v3 15,523
+    child-lemma pairs with tokens; v4 all tokens 24,099; v4 accepted 11,832.
+  - **Two refits submitted** (18:10 PST, code copy `~/vocab-correct-tb14`, same settings
+    as `tb11_real`): `tb14_v4_all` (job 55338115, every child-labelled token) and
+    `tb14_v4_acc` (job 55338116, `LEMMA_CHILD_N=n_s50,n_s80`). The first shows what the
+    new labels and recordings change; the second what the checker adds. Accepted-only
+    treats the verdict as right; a model that uses it as a noisy label is the later
+    step. In the infant window the accepted tokens are still taken as all false.
+
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
     likelihood, priors and derived quantities of `vocab_lemma_conv` in math.
