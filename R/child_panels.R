@@ -204,6 +204,9 @@ lemma_data_of <- function(res, bv_dir) {
                         utils::read.csv("data/childes_form_stem.csv", na.strings = NULL),
                         utils::read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL),
                         child_n = if (is.null(res$child_n)) "n" else res$child_n)
+    if (!is.null(res$kids_file) && nzchar(res$kids_file)) {
+      bv <- subset_children(bv, readLines(res$kids_file))
+    }
     mt <- utils::read.csv(file.path(bv_dir, "month_totals.csv"))
     other <- data.frame(child_id = mt$child_id, age_month = mt$age_month,
                         n_tokens = mt$n_other_lexicon)

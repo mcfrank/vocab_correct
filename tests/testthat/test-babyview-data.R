@@ -50,3 +50,15 @@ test_that("load_babyview sums the chosen child-count columns and drops empty row
   expect_equal(acc$child_counts$n, 3)
   expect_error(load_babyview(d, lexm, forms, ov, child_n = "nope"))
 })
+
+test_that("subset_children keeps the chosen children in every table", {
+  bv <- list(
+    cdi = data.frame(child_id = c("a", "b", "c"), age_month = 18, lemma = "dog", produces = 1),
+    months = data.frame(child_id = c("a", "a", "b"), age_month = c(18, 19, 18), n_tokens = 5),
+    adult_counts = data.frame(child_id = c("b", "c"), lemma = "dog", n = 3))
+  s <- subset_children(bv, c("a", "c"))
+  expect_equal(names(s), names(bv))
+  expect_equal(s$cdi$child_id, c("a", "c"))
+  expect_equal(nrow(s$months), 2)
+  expect_equal(s$adult_counts$child_id, "c")
+})

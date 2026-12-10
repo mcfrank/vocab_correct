@@ -36,6 +36,7 @@
 # LEMMA_MIN_AGE=0 LEMMA_NULL_MAX_AGE=-1: every month is in the window, a child may know
 # a lemma at any age, and nothing is declared false in advance. In a simulation the same
 # two values shape the simulated data (one false-token multiplier for the whole window).
+# LEMMA_KIDS (real data): a file with one child id per line; only those children are fitted.
 # LEMMA_CHILD_N (real data; default "n") names the columns of child_lemma_counts.csv summed
 # into the child-labelled counts: "n_s50,n_s80" is the tokens a checker accepted.
 # LEMMA_REUSE_CHAINS (for example "1,2") does not sample: it summarises those chains' CSVs
@@ -107,6 +108,10 @@ if (what == "sim") {
                       read.csv("data/childes_form_stem.csv", na.strings = NULL),
                       read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL),
                       child_n = child_n)
+  if (nzchar(Sys.getenv("LEMMA_KIDS"))) {
+    bv <- subset_children(bv, readLines(Sys.getenv("LEMMA_KIDS")))
+    cat("children kept:", length(unique(bv$cdi$child_id)), "\n")
+  }
   mt <- read.csv(file.path(bv_dir, "month_totals.csv"))
   other <- data.frame(child_id = mt$child_id, age_month = mt$age_month,
                       n_tokens = mt$n_other_lexicon)
@@ -145,7 +150,7 @@ if (nzchar(reuse)) {
                       model = model)
 }
 res <- c(summarise_lemma(fit), list(
-  tag = tag, min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), g_prior = st$g_prior, tau_prior = st$tau_prior,
+  tag = tag, kids_file = Sys.getenv("LEMMA_KIDS"), min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), g_prior = st$g_prior, tau_prior = st$tau_prior,
   reused_chains = reuse, child_n = child_n, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,

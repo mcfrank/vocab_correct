@@ -43,6 +43,14 @@ load_babyview <- function(dir, lexm, forms, overrides, child_n = "n") {
     admins = admins)
 }
 
+#' Keep only some children in the output of `load_babyview()`.
+#'
+#' @param bv output of `load_babyview()`
+#' @param ids child ids to keep
+subset_children <- function(bv, ids) {
+  lapply(bv, function(d) d[d$child_id %in% ids, , drop = FALSE])
+}
+
 #' One row per child and lemma: adult count, child-labelled count, last CDI answer.
 #'
 #' Uses the same window as `make_stan_data()`: months from `min_age` to `max_gap` months
