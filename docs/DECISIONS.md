@@ -912,6 +912,17 @@ rebuild without `--estimate-birth` and refit.
     words the child says, and transcribed words that follow adult frequency when the
     child said something else. Not resolved; it means even the accepted stream is far
     from a list of the child's own words as the CDI sees them.
+  - **Human codes say parents under-report** (transcript-check session, 2026-12-09,
+    from the tolerance-principle listening batch 2: one coder, 100 child-labelled
+    CDI-verb clips at 22+ months, 14 children, old labels). For verbs the parent had not
+    ticked, the coder heard the target child say that verb in 43% of clips (ticked
+    verbs: 60%); 26 of 51 unticked child-verb pairs had at least one confirmed clip. So
+    much of the "accepted but not checked" mass is real production the CDI misses. The
+    fit's CDI miss rate `e1` is 0.07: the model takes the CDI as nearly exact and puts
+    those tokens down to other speakers, which inflates its false-token share and
+    weakens what tokens can say. Verbs only, so the size for other word classes is
+    unknown. Imitation is not coded; a proxy is whether an adult said the same lemma
+    just before the accepted child token (needs token times, on ccn2; not computed).
   - **Loader option** `child_n` (`load_babyview()`, env `LEMMA_CHILD_N`): which columns
     of `child_lemma_counts.csv` make the child-labelled count. Model data: v3 15,523
     child-lemma pairs with tokens; v4 all tokens 24,099; v4 accepted 11,832.
