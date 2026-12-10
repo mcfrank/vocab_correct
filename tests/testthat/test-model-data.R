@@ -115,6 +115,10 @@ test_that("the word-level data split every off-form pair into zero or positive c
   sdr <- make_stan_data(lexm, simr$months, simr$cdi, simr$child_counts, simr$adult_counts,
                         prior, bins_per_class = 3, other_months = simr$other_months)
   sl <- make_lemma_data(sdr, n_top = 10, scores = c(3, 6, 9))
+  expect_equal(sl$x_off, rep(0, 60))     # no ratings: the predictor is switched off
+  rt <- data.frame(lemma = lexm$lemma[c(1:10, 13:50)], aoa = seq(3, 10, length.out = 48))
+  slr <- make_lemma_data(sdr, n_top = 10, scores = c(3, 6, 9), ratings = rt)
+  expect_equal(slr$x_off, aoa_feature(lexm, rt)[!lexm$on_form])
   K <- matrix(sdr$stan$po_K, 2, 60, byrow = TRUE)
   expect_equal(sl$nZ + sl$nP, 2 * 60)
   expect_equal(sl$ze - sl$zs + 1, as.integer(rowSums(K == 0)))
@@ -199,6 +203,8 @@ test_that("the word-level data split every off-form pair into zero or positive c
   expect_equal(c(ic$cv_r, dim(ic$cv_f)), c(1, 1))
   sl$fix_f <- 1L
   expect_null(lemma_init(sl, "vocab_lemma_conv")()$cv_f)
+  expect_gt(lemma_init(sl, "vocab_lemma_conv")()$g_aoa, 0)
+  expect_null(lemma_init(sl, "vocab_lemma_pois")()$g_aoa)
   im <- lemma_init(sl, "vocab_lemma_miss")()
   expect_equal(c(length(im$mu_m), length(im$eta_m), im$cv_r), c(sl$C, sl$I, 1))
 
@@ -265,6 +271,32 @@ test_that("simulate_rates can make parents miss lemmas at every administration",
   noun <- lexm$lemma[lexm$cls == 1]
   expect_true(all(s$cdi$produces[s$cdi$lemma %in% noun] == 0))
   expect_identical(s$cdi[c("child_id", "age_month", "lemma")], base$cdi[c("child_id", "age_month", "lemma")])
+})
+
+test_that("aoa_feature centres the log rating and fills gaps from class and frequency", {
+  rt <- data.frame(lemma = lexm$lemma[c(1:10, 13:40)], aoa = seq(3, 10, length.out = 38))
+  x <- aoa_feature(lexm, rt)
+  expect_length(x, nrow(lexm))
+  expect_equal(stats::median(x[!lexm$on_form]), 0)
+  has <- lexm$lemma %in% rt$lemma
+  # rated lemmas keep the differences of their log ratings
+  expect_equal(diff(x[has]), diff(log(rt$aoa[match(lexm$lemma[has], rt$lemma)])))
+  # an unrated lemma gets the prediction of the regression on class and log frequency
+  d <- data.frame(x = log(rt$aoa[match(lexm$lemma, rt$lemma)]), cls = factor(lexm$cls), lp = lexm$lp)
+  pred <- stats::predict(stats::lm(x ~ cls + cls:lp, d[has, ]), d[!has, ])
+  expect_equal(unname(x[!has] - x[has][1]), unname(pred - d$x[has][1]))
+})
+
+test_that("simulate_rates adds the rating's effect to off-form difficulty only", {
+  des <- design
+  des$other <- data.frame(child_id = c("a", "b"), age_month = 20, n_tokens = 4000)
+  par <- sim_params_rates()
+  base <- simulate_rates(des, lexm, par, seed = 5)$truth$delta
+  lx <- lexm; lx$x_aoa <- seq(-1, 1, length.out = nrow(lx))
+  expect_identical(simulate_rates(des, lx, par, seed = 5)$truth$delta, base)   # slope 0
+  par$g_aoa <- 2
+  shifted <- simulate_rates(des, lx, par, seed = 5)$truth$delta
+  expect_equal(shifted - base, ifelse(lx$on_form, 0, 2 * lx$x_aoa))
 })
 
 test_that("reported_at discounts the true count by misses and one-off errors", {

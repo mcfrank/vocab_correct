@@ -28,6 +28,24 @@ reported_at <- function(th_score, delta_on, m = 0, e0 = 0, e1 = 0) {
   }, 0)
 }
 
+#' Off-form predictor from rated age of acquisition: the log rating, centred at the
+#' median off-form lemma.
+#'
+#' A lemma without a rating gets the value predicted from its word class and log
+#' frequency (fitted on the lemmas that have one), so for it the rating adds nothing to
+#' what frequency says.
+#'
+#' @param lexm lexicon with `lemma`, `cls`, `lp`, `on_form`
+#' @param ratings data frame with `lemma` and `aoa` (years), e.g. data/kuperman_aoa.csv
+#' @return one value per row of `lexm`
+aoa_feature <- function(lexm, ratings) {
+  d <- data.frame(x = log(ratings$aoa[match(lexm$lemma, ratings$lemma)]),
+                  cls = factor(lexm$cls), lp = lexm$lp)
+  miss <- is.na(d$x)
+  d$x[miss] <- stats::predict(stats::lm(x ~ cls + cls:lp, d[!miss, ]), d[miss, ])
+  d$x - stats::median(d$x[!lexm$on_form])
+}
+
 #' Indices of an evenly spaced sample across the frequency ranking.
 #'
 #' @param p probabilities of the lemmas to sample from
@@ -53,7 +71,10 @@ sample_by_rank <- function(p, n = NULL) {
 #' @param n_on keep only this many on-form lemmas, evenly spaced across the difficulty
 #'   ranking (`on_keep`). `scores` are then scaled by the share kept, so that they stand
 #'   for the same fractions of the form; the result's `scores` holds the ones used.
-make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL, n_on = NULL) {
+#' @param ratings rated ages of acquisition (`aoa_feature()`); NULL: the predictor
+#'   `x_off` is 0 for every lemma, which switches it off
+make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL, n_on = NULL,
+                            ratings = NULL) {
   st <- sd$stan
   keep_on <- sample_by_rank(-st$delta_on, n_on)
   scores <- scores * length(keep_on) / st$J
@@ -77,6 +98,8 @@ make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL, n_o
             "pA_on", "yk1", "yk0", "yu1", "yu0", "N0", "age0", "K0_on", "p0")
   c(st[keep], list(
     W = W, cls_off = lx$cls[keep_off], rar_off = (st$lp0 - lx$lp)[keep_off],
+    x_off = if (is.null(ratings)) rep(0, W) else
+      aoa_feature(sd$info$lexm, ratings)[!sd$info$lexm$on_form][keep_off],
     pA_off = by_child(st$po_pA),
     nZ = sum(lengths(zero)), zs = starts(zero), ze = ends(zero), z_lem = unlist(zero),
     nP = sum(lengths(pos)), ps = starts(pos), pe = ends(pos), p_lem = unlist(pos),
@@ -139,6 +162,7 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
     init$cv_r <- 1
     if (st$fix_f == 0) init$cv_f <- array(1, dim = 1)
   }
+  if (model %in% c("vocab_lemma_conv", "vocab_lemma_miss")) init$g_aoa <- 3 + abs(j(1))
   if (model == "vocab_lemma_miss") {
     init$mu_m <- -2 + j(st$C)
     init$sigma_m <- 0.5
@@ -147,7 +171,7 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
   init
 }
 
-LEMMA_SCALARS <- c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
+LEMMA_SCALARS <- c("tau_off", "g_aoa", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
                    "alpha_r", "cv_f", "cv_r", "e0", "e1", "m", "sigma_m", "a_off", "beta_off",
                    "h_raw", "c_raw")
 

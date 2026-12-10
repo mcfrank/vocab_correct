@@ -26,6 +26,11 @@
 # is the normal prior (mean, sd) on the logit of a typical parent's miss rate, and for
 # simulated data LEMMA_SIM_MISS (0; one rate or four, by class) and LEMMA_SIM_MISS_SD (0.7)
 # set the simulated rate and the spread of parents.
+# LEMMA_AOA (a file of rated ages of acquisition, e.g. data/kuperman_aoa.csv; vocab_lemma_conv
+# and vocab_lemma_miss) adds the log rating as a predictor of off-form difficulty, with
+# slope prior LEMMA_G_PRIOR ("3.7,1": mean, sd; the on-form slope is 3.7); LEMMA_TAU_PRIOR
+# ("0,1.5") is the prior of the word-to-word spread tau_off ("1.55,0.3" is what the same
+# predictors leave unexplained on the form). LEMMA_SIM_G (0) is the simulated slope.
 # LEMMA_CHILD_N (real data; default "n") names the columns of child_lemma_counts.csv summed
 # into the child-labelled counts: "n_s50,n_s80" is the tokens a checker accepted.
 # LEMMA_REUSE_CHAINS (for example "1,2") does not sample: it summarises those chains' CSVs
@@ -55,9 +60,15 @@ env_n <- function(name) if (nzchar(Sys.getenv(name))) as.integer(Sys.getenv(name
 n_off <- env_n("LEMMA_N_OFF")
 n_on <- env_n("LEMMA_N_ON")
 prior <- c(rho0_mean = 0, rho0_sd = 1, rho1_mean = 0, rho1_sd = 1)   # unused by this model
+ratings <- if (nzchar(Sys.getenv("LEMMA_AOA"))) read.csv(Sys.getenv("LEMMA_AOA")) else NULL
 truth <- NULL
 if (what == "sim") {
   par <- sim_params_rates()
+  if (!is.null(ratings)) {
+    lexm$x_aoa <- aoa_feature(lexm, ratings)
+    par$g_aoa <- as.numeric(Sys.getenv("LEMMA_SIM_G", "0"))
+    cat("simulated slope of the rating:", par$g_aoa, "\n")
+  }
   if (nzchar(Sys.getenv("LEMMA_SIM_ALPHA"))) par$alpha <- as.numeric(Sys.getenv("LEMMA_SIM_ALPHA"))
   if (nzchar(Sys.getenv("LEMMA_SIM_ALPHA_F"))) par$alpha_f <- as.numeric(Sys.getenv("LEMMA_SIM_ALPHA_F"))
   if (Sys.getenv("LEMMA_SIM_INFANT_REAL") == "0") par$infant_real <- FALSE
@@ -70,7 +81,7 @@ if (what == "sim") {
   sim <- simulate_rates(load_design_rates(bv_dir), lexm, par, seed = seed)
   sd <- make_stan_data(lexm, sim$months, sim$cdi, sim$child_counts, sim$adult_counts, prior,
                        other_months = sim$other_months)
-  st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
+  st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, ratings = ratings)
   if (Sys.getenv("LEMMA_TRUE_PA") == "1") {
     st <- use_true_pA(st, sd, sim$truth$pA)
     cat("using the true adult word probabilities\n")
@@ -91,12 +102,16 @@ if (what == "sim") {
                       n_tokens = mt$n_other_lexicon)
   sd <- make_stan_data(lexm, bv$months, bv$cdi, bv$child_counts, bv$adult_counts, prior,
                        other_months = other)
-  st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
+  st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, ratings = ratings)
 }
 
 model <- Sys.getenv("LEMMA_MODEL", "vocab_lemma")
 stopifnot(model %in% c("vocab_lemma", "vocab_lemma_pois", "vocab_lemma_exact", "vocab_lemma_conv",
                        "vocab_lemma_miss"))
+prior_of <- function(name, default) as.numeric(strsplit(Sys.getenv(name, default), ",")[[1]])
+st$g_prior <- prior_of("LEMMA_G_PRIOR", "3.7,1")
+st$tau_prior <- prior_of("LEMMA_TAU_PRIOR", "0,1.5")
+cat("rating used:", !is.null(ratings), " g prior:", st$g_prior, " tau prior:", st$tau_prior, "\n")
 st$m_prior <- as.numeric(strsplit(Sys.getenv("LEMMA_M_PRIOR", "-1.5,1.5"), ",")[[1]])   # vocab_lemma_miss only
 st$fix_s <- as.integer(Sys.getenv("LEMMA_FIX_S", "0"))   # not read by vocab_lemma
 st$fix_f <- as.integer(Sys.getenv("LEMMA_FIX_F", "0"))   # read by vocab_lemma_conv only
@@ -118,7 +133,8 @@ if (nzchar(reuse)) {
                       model = model)
 }
 res <- c(summarise_lemma(fit), list(
-  tag = tag, reused_chains = reuse, child_n = child_n, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
+  tag = tag, aoa = Sys.getenv("LEMMA_AOA"), g_prior = st$g_prior, tau_prior = st$tau_prior,
+  reused_chains = reuse, child_n = child_n, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,
   dims = st[c("I", "J", "W", "nZ", "nP", "nPn")]))

@@ -11,7 +11,8 @@ lemma_pars <- function(x) {
              beta_off = "beta_off", h_raw = "h_raw", c_raw = "c_raw", z_off = "z_off",
              psi_on = "psi_raw_on", psi_off = "psi_raw_off"), vec),
     as.list(x[c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
-                "alpha_r", "e0", "e1")]))
+                "alpha_r", "e0", "e1")]),
+    list(g_aoa = if ("g_aoa" %in% names(x)) x[["g_aoa"]] else 0))
 }
 
 #' Point values of the parameters, from the summary of a fit.
@@ -76,7 +77,8 @@ child_lemma_table <- function(st, p, i, k = NULL, thin_from = 100) {
     asked = (yes + no)[, k] > 0, produces = yes[, k] > 0)
   off <- data.frame(
     on_form = FALSE, cls = st$cls_off, pA = st$pA_off[i, ], K = K_off,
-    delta = p$a_off[st$cls_off] + p$beta_off[st$cls_off] * st$rar_off + p$tau_off * p$z_off,
+    delta = p$a_off[st$cls_off] + p$beta_off[st$cls_off] * st$rar_off + p$tau_off * p$z_off +
+      (if (is.null(st$x_off)) 0 else p$g_aoa * st$x_off),
     s = p$s_off,
     ef = exp(p$h_raw[C - 1 + st$cls_off] + p$sigma_psi * p$psi_off),
     asked = FALSE, produces = FALSE)

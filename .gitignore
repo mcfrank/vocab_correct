@@ -33,3 +33,6 @@ docs/NOTES_private.md
 # Per-child figures (real children stay out of the repo) and Quarto scratch
 figs/children/
 docs/.quarto/
+
+# Third-party norms (Kuperman et al. 2012); build with data-raw/build_aoa.R
+data/kuperman_aoa.csv

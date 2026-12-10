@@ -126,6 +126,10 @@ data {
   int<lower=0, upper=1> fix_f;           // 1: false tokens are Poisson; 0: cv_f estimated
   int<lower=64> thin_from;               // pairs with this many tokens or more: thinned sum
   vector[2] m_prior;                     // normal prior (mean, sd) of mu_m
+  vector[W] x_off;                       // off-form predictor of difficulty: centred log rated
+                                         //   age of acquisition (all 0: not used)
+  vector[2] g_prior;                     // normal prior (mean, sd) of its slope g_aoa
+  vector[2] tau_prior;                   // normal prior (mean, sd) of tau_off
 }
 
 transformed data {
@@ -284,6 +288,7 @@ parameters {
   vector[C] a_off;
   vector<lower=0>[C] beta_off;
   real<lower=0> tau_off;                 // word-to-word spread of off-form difficulty
+  real<lower=0> g_aoa;                   // difficulty per unit of x_off
   vector[W] z_off;
   array[1 - fix_s] real<lower=0> s_par;  // child-by-word spread (on-form lemmas: 1)
   real f0;                               // log false rate per adult token at 24 months
@@ -316,7 +321,7 @@ transformed parameters {
 }
 
 model {
-  vector[W] dS = (Xa * a_off + Xar * beta_off + tau_off * z_off) / s_off;
+  vector[W] dS = (Xa * a_off + Xar * beta_off + g_aoa * x_off + tau_off * z_off) / s_off;
   vector[W] ef_off = exp(Xh_off * h_raw + sigma_psi * psi_raw_off);
   vector[J] ef_on = exp(Xh_on * h_raw + sigma_psi * psi_raw_on);
   vector[W] lc_off = lp0 + Xc_off * c_raw;
@@ -331,7 +336,8 @@ model {
   kappa ~ normal(11, 5);
   a_off ~ normal(4, 3);
   beta_off ~ normal(0.5, 0.5);
-  tau_off ~ normal(0, 1.5);
+  tau_off ~ normal(tau_prior[1], tau_prior[2]);
+  g_aoa ~ normal(g_prior[1], g_prior[2]);
   z_off ~ std_normal();
   s_par ~ lognormal(0, 0.5);
   f0 ~ normal(-2, 1);
@@ -453,7 +459,8 @@ generated quantities {
   vector[S] rep_tab;
   vector[C] m = inv_logit(mu_m);
   {
-    vector[W] delta_off = a_off[cls_off] + beta_off[cls_off] .* rar_off + tau_off * z_off;
+    vector[W] delta_off = a_off[cls_off] + beta_off[cls_off] .* rar_off + g_aoa * x_off
+                          + tau_off * z_off;
     vector[J] keep = 1 - m[cls_on];
     for (s in 1:S) {
       vector[W] pk = inv_logit((th_score[s] - delta_off) / s_off);
