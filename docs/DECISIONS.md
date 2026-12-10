@@ -1075,8 +1075,9 @@ rebuild without `--estimate-birth` and refit.
     - Priors by setting: `LEMMA_G_PRIOR` (default normal(3.7, 1), at least 0) and
       `LEMMA_TAU_PRIOR` (default the old half-normal(0, 1.5); "1.55,0.3" is the on-form
       residual sd).
-    - The ratings file is not committed (third-party norms; git-ignored) until Mike
-      says whether a subset may sit in the public repo. The build script is.
+    - `data/kuperman_aoa.csv` (lemma and mean rating for the lexicon's lemmas, from
+      Kuperman, Stadthagen-Gonzalez & Brysbaert 2012) is committed (Mike, 2026-12-09:
+      "Yes, commit it").
     - Runs (code copy `~/vocab-correct-tb16`, e4ae257; smoke test 55360365, the rest
       start only if it succeeds): recovery on the larger bed with a simulated slope of
       3 and the default spread prior (`tb16_aoa_sim`, data sets 1 and 2: 55360371,
