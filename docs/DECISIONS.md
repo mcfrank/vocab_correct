@@ -1170,6 +1170,64 @@ rebuild without `--estimate-birth` and refit.
       false-token stream reproduces the infant months' lemma types (it is fitted to
       their counts, not to types) and what it predicts, as false tokens only, for
       months 12 to 16, which are held out.
+  - `tb16_v4_acc_aoa` (rating, `tau_off` prior 1.55 (0.3), `s_off` free) finished:
+    `tau_off` 3.3 (3.1 to 3.6), `g_aoa` 4.2, `s_off` 1.70; off-form 128 / 597 / 2,071 at
+    50 / 300 / 630. Close to `tb14_v4_acc` (150 / 602 / 1,908): with the spread free
+    the rating and the prior change little.
+  - **Hold-out test on months 12 to 16** (2026-12-10; `scripts/18_holdout_months.R`,
+    `months_prediction()`; `results/holdout_months_<run>.csv`; point values of
+    `tb14_v4_acc`, knowledge from ability and difficulty alone, pooled over children).
+    Accepted child-labelled tokens against what the fit expects:
+
+    | months | on-form: seen | false | real | off-form: seen | false | real |
+    |---|---|---|---|---|---|---|
+    | 9 to 11 (fitted, all false) | 8,261 | 8,771 | 169 | 2,461 | 2,107 | 342 |
+    | 12 to 14 (held out) | 22,196 | 24,280 | 2,021 | 6,103 | 5,382 | 2,292 |
+    | 15 to 16 (held out) | 20,308 | 21,408 | 3,955 | 6,055 | 4,736 | 3,494 |
+    | 17 to 19 | 51,989 | 49,242 | 13,119 | 15,096 | 10,772 | 8,563 |
+    | 20 to 22 | 63,139 | 46,144 | 26,596 | 20,740 | 10,312 | 12,949 |
+    | 23 to 26 | 81,858 | 53,286 | 28,979 | 25,156 | 11,931 | 12,847 |
+    | 27 and up | 313,044 | 202,715 | 89,092 | 78,880 | 46,740 | 40,167 |
+
+    - In the held-out months the false stream alone gives 78 to 109% of the tokens
+      seen; adding the real tokens the fit expects over-predicts by 19 to 35%. The
+      fitted months 17 to 22 show the same (13 to 28% over). So at low ability the
+      fit expects more real tokens than there are: off-form at 15 to 16 months, 3,494
+      expected against 1,319 left after the false stream. The fit also puts the
+      average child at 12 to 14 months at 30 off-form and 14 on-form lemmas known.
+    - The false stream is most of the tokens at every age in this fit, 65% of on-form
+      tokens even at 27 months and up. That rests on `f1` = 0.54 (the false rate per
+      other-speaker token grows 1.7 times per 6 months; 0.23 in the all-token fit
+      `tb13_real_s1`), which only the contrast between infancy and the window pins.
+      With accepted tokens the checker is part of the false rate, and it may accept
+      more of an older child's tokens whoever said them.
+    - Below 9 months the log-linear age trend over-predicts (570 seen, 1,062
+      expected on-form). Off-form lemmas with 2+ tokens at 9 to 11 months: 373 seen,
+      247 expected from false tokens: these months are fitted on counts, and the
+      tokens are spread over more lemmas than the false stream makes.
+    - Same test for `tb16_v4_acc_aoa_s1` (`s_off` = 1): off-form tokens in the
+      held-out months are under-predicted instead (seen 1.10 to 1.13 of expected),
+      on-form still over-predicted (0.77 to 0.82).
+    - Caveat: point values, and knowledge not conditioned on each child's later
+      tokens. A draw-based version would run on Sherlock.
+  - **Graded variant** (Mike, 2026-12-10: do not use infancy as the control precisely;
+    some infants may produce a few words and many other tokens are incorrect). Built
+    as two settings of the existing model, not a new one: `LEMMA_MIN_AGE=0` puts every
+    transcript month in the window and `LEMMA_NULL_MAX_AGE=-1` drops the infant term,
+    so a child may know a lemma at any age with the probability the ability curve
+    gives, false tokens follow other speakers' tokens at every age, and one multiplier
+    per child and lemma covers all months. On the real data: 541 grid months instead
+    of 391, 426,506 window tokens instead of 360,348 plus 11,496 infant tokens.
+    - What it gives up: the infant months no longer fix the false rate on their own.
+      False and real tokens are separated only by timing and by how unlikely a lemma
+      is to be known early; with wide off-form spreads that is not very unlikely. The
+      simulations say whether the table is still recovered.
+    - What it does not change: the log-linear age trend of the false rate.
+    - Runs (code copy `~/vocab-correct-tb17`, db28c7d; smoke test 55420200, the rest
+      start if it succeeds): graded simulations on the larger bed, data sets 1 and 2
+      (`tb17_graded_sim`, 55420203, 55420204; simulated with one false multiplier
+      for all months); real data, v4 accepted tokens (`tb17_v4_acc_graded`,
+      55420205), to set beside `tb14_v4_acc`.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
