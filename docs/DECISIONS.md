@@ -1228,6 +1228,45 @@ rebuild without `--estimate-birth` and refit.
       (`tb17_graded_sim`, 55420203, 55420204; simulated with one false multiplier
       for all months); real data, v4 accepted tokens (`tb17_v4_acc_graded`,
       55420205), to set beside `tb14_v4_acc`.
+  - **The false tokens that survive the checker are mostly other children**
+    (2026-12-10). The verb-analysis session reported that at 12 months and under
+    accepted verb tokens per recorded hour are 0.8 in single-child homes and 15.3 in
+    homes with another child, and that in sibling homes a ticked and an unticked
+    checklist verb are equally likely to have an accepted token. Checked here on all
+    lemmas, with that export's `multi_child_home` flag (a tenth or more of child speech
+    is another child in a voice-type rerun; known for 23 of the 34 children: 11
+    single, 12 multi). Accepted child-labelled tokens per 100 tokens of other
+    speakers, and the median number of lemmas with 2+ accepted tokens in a
+    child-month:
+
+    | months | single: per 100 | lemmas | multi: per 100 | lemmas |
+    |---|---|---|---|---|
+    | 11 and under | 0.20 | 2 | 3.25 | 34.5 |
+    | 12 to 16 | 1.14 | 10.5 | 3.02 | 40 |
+    | 17 to 19 | 2.74 | 19 | 4.18 | 86 |
+    | 20 to 22 | 8.27 | 68 | 5.64 | 78.5 |
+    | 23 to 26 | 10.83 | 127 | 8.22 | 124 |
+
+    Off-form lemmas with 2+ tokens at 17 to 19 months: 5.5 against 20.5. The fitted
+    per-child false-rate offset `u` has median -0.73 in single-child homes and 0.55 in
+    multi-child homes (a factor of 3.6; the infant rates differ by 16).
+    - So in single-child homes the checker leaves almost nothing in infancy: it
+      removes adult speech well. What it cannot remove is another child's speech
+      labelled as this child's, because that is child speech.
+    - This breaks the false-token stream's assumptions where it matters. A
+      sibling's words are a child's words (easy ones, CDI words included), not a
+      sample of adult speech; their rate follows the sibling's talking, not the
+      target child's age; and they look exactly like knowledge. The low end of the
+      table, the unticked CDI words with tokens, and the steep age trend of the
+      false rate can all come from this.
+    - Runs: the `tb14_v4_acc` model on the 11 single-child homes
+      (`tb18_v4_acc_single`, 55439627) and on the 12 multi-child homes
+      (`tb18_v4_acc_multi`, 55439628); code copy `~/vocab-correct-tb18`, 02dd018,
+      new setting `LEMMA_KIDS`. If sibling speech drives the low end, the
+      single-child table should come down toward the outside checks and the
+      multi-child table should not.
+    - The flag is from voice types, not from the family registry, and 11 children
+      have none. A registry-based sibling indicator would be better.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
