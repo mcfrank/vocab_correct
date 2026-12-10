@@ -932,6 +932,40 @@ rebuild without `--estimate-birth` and refit.
     new labels and recordings change; the second what the checker adds. Accepted-only
     treats the verdict as right; a model that uses it as a noisy label is the later
     step. In the infant window the accepted tokens are still taken as all false.
+  - **Imitation proxy: immediate imitation is small and does not explain the unticked
+    words** (Mike asked for it, 2026-12-09). For each accepted child token,
+    `scripts/bv_echo_gaps.py` finds the seconds since (and until) an adult's token of
+    the same lexicon lemma in the same recording, from token start times in the two
+    fixed-label 2026.2 tables (all 12,575,011 tokens matched to a time). The count
+    export then splits accepted tokens by gap band (`--score pre_gap --bands 2,5,10,30`).
+    Run on ccn2 in `/data2/mcfrank/vocab_correct/v5` (`run_v5.sh`); counts in
+    `data/babyview_v5/` (git-ignored); children, months, lemmas and totals identical to
+    v4. Pairing as before (tokens from 17 months to one month past the last CDI; 32
+    children, 360,348 accepted tokens).
+    - Adult said the same lemma in the 5 s before: 11.6% of accepted tokens of ticked
+      words, 8.8% of unticked words, 11.3% off-form (within 10 s: 17.9%, 13.9%, 15.8%).
+      Unticked is the lowest in every adult-frequency bin. Counting any other speaker
+      as the model: 15.4%, 13.8%, 14.9% within 5 s.
+    - An adult says the lemma in the 5 s *after* about twice as often: 22.1% ticked,
+      14.4% unticked, 20.2% off-form. Adults repeat the child more than the reverse,
+      and least for unticked words.
+    - By child-lemma pair: of 3,593 unticked pairs with an accepted token, 93% have one
+      with no adult token of that lemma in the previous 30 s, and 65% have two or more;
+      3.6% have only tokens within 5 s of an adult's.
+    - Dropping tokens near a model does not sharpen the streams. Child share over
+      adult share (adult share 1e-5 to 1e-3, last CDI 28+ / under 28 months): all
+      accepted, ticked 1.65 / 1.93, unticked 0.77 / 0.94; no adult within 30 s, 1.66 /
+      1.90 and 0.78 / 0.98.
+    - Among children with 1,000+ accepted tokens (28), 39% of all unticked on-form
+      pairs have an accepted token and 25% have two or more with no adult model within
+      30 s (ticked: 64%, 49%; off-form: 8%, 4%).
+    - Limits: only immediate repetition of a transcribed, adult-labelled token;
+      deferred imitation and routines are not caught, and "accepted" is not "really
+      said" (checker precision 0.71-0.87 at 18+ months, probably lower for unticked
+      words). No chance baseline beyond the after-gap and the frequency bins.
+    - Reading: imitation does not rescue the CDI. Together with the human codes, the
+      miss rate `e1` near 0.07 is too low; the remaining alternative for unticked
+      accepted tokens is checker and transcription error, not imitation.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,

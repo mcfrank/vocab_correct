@@ -21,6 +21,8 @@ stan/*
 data/babyview/
 data/babyview_v2/
 data/babyview_v3/
+data/babyview_v4/
+data/babyview_v5/
 
 # Other people's unpublished manuscripts, and notes on them
 papers/
