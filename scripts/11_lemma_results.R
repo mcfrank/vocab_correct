@@ -28,7 +28,8 @@ diag_line <- function(res) {
   sc <- res$scalars
   sprintf("%s: divergences %d, treedepth hits %d, worst rhat %.3f (%s), least ess %d",
           res$tag, sum(res$diagnostics$num_divergent), sum(res$diagnostics$num_max_treedepth),
-          max(sc$rhat), sc$variable[which.max(sc$rhat)], round(min(sc$ess_bulk)))
+          max(sc$rhat, na.rm = TRUE), sc$variable[which.max(sc$rhat)],
+          round(min(sc$ess_bulk, na.rm = TRUE)))   # a fixed parameter has no rhat
 }
 
 sims <- sort(list.files(dir, "^sim[0-9]+_summary\\.rds$", full.names = TRUE))

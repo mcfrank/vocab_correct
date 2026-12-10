@@ -1096,6 +1096,80 @@ rebuild without `--estimate-birth` and refit.
       `tau_off` 1.0 (simulated 1.0), off-form table above the truth (265 against 204 at
       the top score). If the full simulations show the same two things, the slope is
       trading off against the frequency slopes and the prior on it needs rethinking.
+  - **Results of the tb13 to tb16 runs** (collected 2026-12-10; summaries in
+    `fits/lemma_tb16/`, tables in `results/lemma_table_<run>.csv` and
+    `results/recovery_lemma_<run>.csv`). No divergences or treedepth hits anywhere.
+    - *Persistent-miss model, simulated* (larger bed, miss rate 0.25, parent sd 0.7).
+      `m` by class: 0.22 to 0.23 (data set 1) and 0.25 to 0.29 (data set 2); with no
+      misses simulated, 0.002 to 0.006. `sigma_m` 0.77 and 0.71. The reported-score
+      table is covered at every score in all three fits. Off-form and top-1,000
+      tables covered in data set 1 and in the no-miss set; in data set 2 the off-form
+      table is low at 500 to 600 (27, 40, 72 against 56, 83, 135; not covered).
+      Fitting the old model to data with misses (`tb15_miss25_conv`): tables still
+      covered, `e1` 0.061 for a simulated 0.05, `e0` 0.0064 for 0.01, `alpha_r` 0.28
+      against 0.49 with the miss model. So the miss model recovers its rate, and
+      ignoring misses costs the table little on this bed.
+    - *Rating predictor, simulated* (slope 3): `g_aoa` 4.2 (2.6 to 5.7) and 3.5 (2.1
+      to 5.0). Covered, but the posterior is not much narrower than the prior
+      (3.7, sd 1): 500 off-form lemmas say little about the slope. Tables covered
+      except the top-1,000 at 550 and 600 in data set 2. The smoke test's worry did
+      not hold up.
+    - Data set 2 is low in both models because it is the same simulated data (seed
+      2); there are two independent data sets here, not four.
+    - `s_off` (simulated 1.3) came out at 0.69 to 1.03 in all six simulated fits (truth
+      inside the 90% interval in five). The estimator does not push `s_off` up, so
+      the real-data values near 2 are not an artefact of it.
+    - *Real data.* Off-form lemmas at 50 / 300 / 630 on-form:
+
+      | run | what | `tau_off` | `s_off` | 50 | 300 | 630 |
+      |---|---|---|---|---|---|---|
+      | `tb11_real` | old counts, all tokens | 3.9 | 2.27 | 182 | 629 | 1,860 |
+      | `tb14_v4_acc` | accepted tokens | 3.9 | 1.83 | 150 | 602 | 1,908 |
+      | `tb16_v4_acc_aoa_s1` | accepted, rating, `tau_off` prior 1.55 (0.3), `s_off` = 1 | 2.9 | 1 | 78 | 672 | 2,794 |
+      | `tb13_real_s1` | old counts, `s_off` = 1 | 3.1 | 1 | 123 | 904 | 3,188 |
+      | Speechome | | | | 11 | 164 | |
+      | Mayor & Plunkett | | | | 6 | 186 | 1,216 |
+
+      `tb13_real_s1` mixed poorly (R-hat 1.19, ESS 16): not to be leaned on. The other
+      two are fine (R-hat at most 1.06). `g_aoa` on real data 3.4 (2.8 to 3.9), close
+      to the on-form 3.7: the rating predicts off-form difficulty as it does on-form.
+      **The informed prior did not hold**: `tau_off` 2.9 (2.7 to 3.1) against a prior
+      of 1.55 (sd 0.3). Fixing `s_off` at 1 halves the low end and raises the top by
+      half. Neither the rating nor priors on the spreads bring the table near the
+      outside checks. `tb14_v4_all` and `tb16_v4_acc_aoa` (rating and prior, `s_off`
+      free) were still running.
+  - **The low end is not extrapolation: the low-score months contain many accepted
+    off-form tokens** (2026-12-10; v4 accepted tokens, pooled; model-implied score from
+    each child's `xi`, `kappa` in `tb14_v4_acc`). This corrects the earlier statement
+    that the lowest scorers have no tokens.
+    - Transcript months at 17 months and up by implied score: 44 child-months (15
+      children) at 50 or below, 57 (27) at 50 to 100; 405 in all. At 50 or below:
+      18,306 accepted child tokens, 22% off-form.
+    - Children with 300+ accepted tokens in a band, distinct off-form lemmas with 2+
+      accepted tokens (median; quartiles): score 0 to 50, 53 (32, 58), n = 10; 50 to
+      100, 23 (18, 51), n = 18; 100 to 200, 49; 200 to 300, 98; above 300, 256. With
+      5+ tokens: 10, 7, 17, 38, 104. So the fitted 78 to 150 at a score of 50 is 1.5
+      to 3 times what is directly in a sample of the labelled, accepted tokens.
+    - The lemmas with 2+ accepted tokens in the most children at scores up to 100 are
+      interjections and sound words (yeah, oh, okay, hey, whoa, beep, ow, yay, whee,
+      wow), number words (one to six), fillers and babble (uh, mm, ba, ah, um), and
+      adult-sounding words (know, let, right, just, well). By class the fitted count
+      at 50 is mostly nouns (about two thirds), not the "other" class.
+    - Accepted child tokens per 100 tokens of other speakers, by age: 0.6 (8 months
+      and under), 1.7 (9 to 11), 2.1 (12 to 14), 2.7 (15 to 16), 4.0 (17 to 19), 6.4
+      (20 to 22), 9.5 (23 to 26), 15.6 (27 to 30), 18.4 (31+). Off-form share 20 to
+      26% at every age, infants included. Median lemmas with 2+ accepted tokens per
+      child-month at 9 to 11 months: 11 on-form and 3 off-form, at an age when the
+      model takes every token to be false and few children say any word. At 17 to
+      19 months: 30 and 11.
+    - Months 12 to 16, which the model does not use: 140 child-months, 32 children,
+      54,662 accepted child tokens, implied scores 25 to 44 (quartiles).
+    - Reading: the fit follows the tokens. Whether the low end is right depends on
+      whether accepted child-labelled tokens of low-score children are the child's,
+      and the infant months say many are not. The next check is whether the fitted
+      false-token stream reproduces the infant months' lemma types (it is fitted to
+      their counts, not to types) and what it predicts, as false tokens only, for
+      months 12 to 16, which are held out.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
