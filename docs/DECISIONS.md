@@ -1021,6 +1021,42 @@ rebuild without `--estimate-birth` and refit.
       `tb15_miss0` (no misses simulated, data set 1; 55349039: does the model find
       none?) and `tb15_miss25_conv` (misses simulated, old model; 55349041: what
       ignoring them costs). No real-data fit of this model until these are read.
+  - **The low end is the two off-form spreads** (2026-12-09, after Mike asked whether
+    imputing difficulty from frequency is the flaw; `tb11_real` at posterior medians).
+    At a score of 50 the 182 off-form lemmas are small probabilities over the whole
+    lexicon: 8% each for the 250 most frequent, 0.5% each beyond rank 4,000; 47% of
+    the total comes from beyond rank 1,000. The table is the prior-predictive of the
+    lemma deviations: integrating `z_off` over N(0, 1) reproduces it (182, 629), and
+    the posterior means of `z_off` have sd 0.49. The frequency slopes are steep
+    (`beta_off` 1.34, 1.21, 1.09, 0.45 by class). Keeping the fitted intercepts and
+    slopes and changing only the spreads (an illustration, not a refit), off-form at
+    50 / 300 / 630:
+
+    | `tau_off` | `s_off` | 50 | 300 | 630 |
+    |---|---|---|---|---|
+    | 3.9 (fitted) | 2.27 (fitted) | 180 | 628 | 1,860 |
+    | 3.9 | 1 | 60 | 385 | 1,703 |
+    | 1.7 | 2.27 | 82 | 396 | 1,685 |
+    | 1.7 | 1 | 5 | 109 | 1,335 |
+
+    Speechome: 11, 164. Mayor & Plunkett (total minus score): 6, 186, 1,216. On the
+    form, difficulty regressed on class and log frequency leaves a residual sd of 1.71
+    (n = 624), so `tau_off` = 3.9 is more than twice what frequency leaves unexplained
+    where difficulty is known. The open question is why the fit wants both off-form
+    spreads at more than twice the on-form values; misattributed tokens are the
+    leading suspect.
+  - **Kuperman age-of-acquisition ratings as a predictor** (Mike's suggestion; file
+    found in another local project, 31,124 words). Coverage: 95% of on-form lemmas,
+    81% of off-form (nouns 85%, predicates 86%, function words 58%, other 14%). On-form
+    difficulty: class + frequency R2 0.39 (residual sd 1.71), class + rating 0.41
+    (1.68), all three 0.48 (1.58); 0.80 logits per rated year with frequency in the
+    model. Off-form lemmas beyond rank 1,000 are rated a median 7.3 years, on-form 4.3.
+    So the rating is about as good as frequency on the form and adds a little; its
+    main use would be to push the rare off-form lemmas later, and the on-form residual
+    sd gives an informed prior for `tau_off`. Not built; Mike's call.
+  - `docs/model.qmd` revised for Mike's queries: symbol table, slower steps 2, 3 and 5,
+    three schematic figures (`scripts/17_model_figures.R`, `docs/model_figs/`), a plate
+    diagram, and a section on the low end.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,

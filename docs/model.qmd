@@ -1,7 +1,7 @@
 ---
 title: "The word-level vocabulary model"
 subtitle: "Generative process, likelihood and derived quantities"
-date: 2026-12-08
+date: 2026-12-09
 format:
   typst:
     toc: true
@@ -21,11 +21,12 @@ This describes `stan/vocab_lemma_conv.stan` and the data that `R/model_data.R` a
 `docs/MODEL.md` describes the earlier model (`stan/vocab_lemma.stan`), which differs in
 how token counts are modelled (@sec-counts).
 
-**Status (2026-12-08).** On simulated data with 657 on-form and 500 off-form lemmas this
-model recovers a known score-to-total table (four data sets, all cells inside their 90%
-intervals). Those fits were given each child's true adult word shares; the real data
-need estimated ones (@sec-known), and recovery with estimates is being checked. A fit to
-the 34 BabyView children is running. See `docs/DECISIONS.md`.
+**Status (2026-12-09).** On simulated data with 657 on-form and 500 off-form lemmas this
+model recovers a known score-to-total table, also with estimated adult word shares. The
+fit to the 34 BabyView children is not a usable table yet: it is far above two outside
+checks at low scores (@sec-tail). A variant with persistent CDI misses
+(`stan/vocab_lemma_miss.stan`) is being tested and is not described here. See
+`docs/DECISIONS.md`. Figures are drawn by `scripts/17_model_figures.R`.
 
 # The idea
 
@@ -58,7 +59,35 @@ off-form words a child with a given CDI score is expected to know.
 | $K^0_{iw}$ | child-labelled tokens of $w$ in the infant months (11 months and under) |
 
 Observed: $y$, $K$, $K^0$, $N$, and the adult counts from which $\pi$ is estimated.
-Everything else below is a parameter or a latent variable.
+Everything else is a parameter or a hidden quantity. They are listed here in the order
+of the steps that introduce them; subscripts say what a symbol varies over ($i$ child,
+$w$ lemma, $c$ word class, $k$ grid month).
+
+| symbol | step | meaning |
+|:---|:--|:-------------|
+| $\theta_i(t)$ | 1 | child $i$'s ability at age $t$ |
+| $\xi_i$, $\kappa_i$ | 1 | that child's ability at about 18 months, and growth rate |
+| $\delta_w$ | 2 | difficulty of lemma $w$, on the same scale as ability |
+| $p_w$, $\rho_w$ | 0 | pooled input probability of $w$ in CHILDES; its rarity (log of how many times rarer than the median off-form lemma) |
+| $a_c$ | 2 | difficulty of an off-form lemma of class $c$ with median rarity. $a_{c(w)}$ is this value for the class that $w$ belongs to |
+| $\beta_c$ | 2 | how much harder an off-form lemma of class $c$ gets per unit of rarity |
+| $z_w$, $\tau$ | 2 | lemma $w$'s own deviation from that trend, in standard units; the size of those deviations |
+| $\varepsilon_{iw}$ | 3 | the quirk: how much harder (positive) or easier (negative) lemma $w$ is for child $i$ than for children in general |
+| $s_w$, $s_{\mathrm{off}}$ | 3 | how large the quirks are: 1 for on-form lemmas, $s_{\mathrm{off}}$ for off-form lemmas |
+| $F_{iwk}$ | 3 | probability that child $i$ knows $w$ by grid month $k$ |
+| $T_{iw}$ | 3 | the onset: the first grid month in which child $i$ knows $w$ ($G_i + 1$ if not by the end of the window) |
+| $q_{iwk}$ | 3 | probability that the onset is grid month $k$ |
+| $e_0$, $e_1$ | 4 | CDI errors: "produces" for a word not known; no "produces" for a known word |
+| $\lambda^0_{iw}$, $M_{iw}$ | 5 | expected and actual number of false tokens in the window |
+| $f_0$, $f_1$, $u_i$ | 5 | log false tokens per adult token at 24 months; its change per 6 months; child $i$'s offset |
+| $g(w)$, $h_g$ | 5 | the group of $w$ (on- or off-form, by class: eight groups); that group's offset to the false rate |
+| $\psi_w$, $\sigma_\psi$ | 5 | lemma $w$'s offset to the false rate, in standard units; the size of those offsets |
+| $g^f_{iw}$, $\alpha_f$, $\mathrm{cv}_f$ | 5 | multiplier of the false tokens of one pair; its gamma shape; its standard deviation |
+| $\lambda^1_{iw}(k)$, $R_{iw}$ | 6 | expected (for onset $k$) and actual number of real tokens in the window |
+| $r_0$, $r_1$, $v_i$ | 6 | log real tokens per adult token at 24 months; its change per 6 months; child $i$'s offset |
+| $\gamma_c$, $b$, $c_{iw}$ | 6 | class offset to the real rate; frequency exponent; the resulting per-lemma factor |
+| $g^r_{iw}$, $\alpha_r$, $\mathrm{cv}_r$ | 6 | child $i$'s taste for $w$ (multiplier of the real tokens); its gamma shape; its standard deviation |
+| $N^0_i$, $t^0_i$, $\mu^0_{iw}$ | 8 | other speakers' tokens in the infant months; their mean age; expected false tokens there |
 
 # The generative sequence
 
@@ -100,28 +129,91 @@ a_{c(w)} + \beta_{c(w)}\, \rho_w + \tau\, z_w, \quad z_w \sim \mathrm{N}(0, 1) &
 \end{cases}
 $$
 
-with $\beta_c \ge 0$, so rarer lemmas are harder within a class, and $\tau$ the
-word-to-word spread around that trend.
+Read the off-form line as a regression of difficulty on rarity, one line per word class:
+
+- $a_{c(w)}$ is the intercept for the class of $w$: the difficulty of an off-form noun
+  (or predicate, function word, other) of median rarity. There are four values, $a_1$
+  to $a_4$.
+- $\beta_{c(w)}\, \rho_w$ is the trend: $\beta_c \ge 0$, so rarer lemmas are harder
+  within a class. $\rho_w$ is in natural-log units, so a lemma $e \approx 2.7$ times
+  rarer is $\beta_c$ harder.
+- $\tau\, z_w$ is what the trend misses for this lemma: $z_w$ is the lemma's own
+  deviation in standard units and $\tau$ its size. A lemma with $z_w = -2$ is much
+  easier than its frequency suggests.
+
+Difficulty and ability are on one scale (logits): a child whose ability equals a word's
+difficulty has an even chance of knowing it (step 3).
 
 ## Step 3. Each child and lemma has a quirk, which fixes the onset
 
-$$
-\varepsilon_{iw} \sim \mathrm{Logistic}(0, 1), \qquad
-\text{child } i \text{ knows } w \text{ at age } t \iff \theta_i(t) - \delta_w \ge s_w\, \varepsilon_{iw},
-$$
+**The problem this step solves.** Steps 1 and 2 give a child's ability and a word's
+difficulty. If the rule were "the child knows every word easier than their ability",
+two children with the same ability would know exactly the same words. They do not. One
+has a dog and says *dog* early; another never hears *tractor*. Something must stand for
+what is particular to one child and one word.
+
+**The quirk.** That something is $\varepsilon_{iw}$: one number for each child and
+lemma, drawn once and never changed. It shifts the word's difficulty for that child:
 
 $$
-s_w = \begin{cases} 1 & \quad w \in \mathcal{J} \\ s_{\mathrm{off}} & \quad w \in \mathcal{W} . \end{cases}
+\underbrace{\delta_w + s_w\, \varepsilon_{iw}}_{\text{the child's own threshold for } w},
+\qquad \text{child } i \text{ knows } w \text{ at age } t \iff
+\theta_i(t) \ge \delta_w + s_w\, \varepsilon_{iw} .
 $$
 
-The quirk is drawn once and ability only rises, so a word once known stays known and
-each pair has a single onset. Marginally, with $\mathrm{expit}(x) = 1 / (1 + e^{-x})$,
+A negative quirk lowers the threshold (the child gets the word earlier than children in
+general), a positive one raises it. @fig-quirk (a) shows one child and two words: the
+child crosses their own threshold for word A early and for word B late, compared with
+the words' difficulties.
+
+**What $s_w$ is.** The quirks $\varepsilon_{iw}$ all come from the same standard
+distribution; $s_w$ multiplies them, so it sets how large they are in ability units.
+
+- $s_w$ near 0: no quirks. Every child learns the words in the same order, and ability
+  alone says which words a child knows.
+- $s_w = 1$: the on-form value. It is 1 because the Wordbank difficulties were estimated
+  on that scale.
+- $s_w$ large: which words a child knows depends less on ability and more on the luck
+  of the quirk. Children of low ability know some hard words; children of high ability
+  miss some easy ones.
+
+For off-form lemmas the model estimates one value, $s_{\mathrm{off}}$; the fit to the 34
+children gives 2.27.
+
+**From the quirk to a probability.** Take one word and many children with the same
+ability. Their thresholds are spread around the word's difficulty (@fig-quirk (b)), and
+the child knows the word when their threshold is below their ability. The quirk has a
+standard logistic distribution, for which the share of values below $x$ is
+$\mathrm{expit}(x) = 1 / (1 + e^{-x})$. So
 
 $$
-F_{iwk} = P(\text{known by grid month } k) = \mathrm{expit}\left(\frac{\theta_i(t_{ik}) - \delta_w}{s_w}\right).
+F_{iwk} = P(\text{known by grid month } k)
+= P\left(\varepsilon_{iw} \le \frac{\theta_i(t_{ik}) - \delta_w}{s_w}\right)
+= \mathrm{expit}\left(\frac{\theta_i(t_{ik}) - \delta_w}{s_w}\right).
 $$
 
-The onset $T_{iw}$ takes a value in $\{1, \dots, G_i + 1\}$ with probabilities
+This is the ordinary item-response curve: what matters is ability minus difficulty,
+divided by the spread (@fig-quirk (c)). The spread matters most far below a word's
+difficulty (@fig-quirk (d)):
+
+| ability minus difficulty | spread 1 | spread 2.27 |
+|:--|:--|:--|
+| 0 | 50% | 50% |
+| $-2$ | 12% | 29% |
+| $-4$ | 1.8% | 15% |
+| $-8$ | 0.03% | 2.9% |
+| $-12$ | 0.0006% | 0.5% |
+
+A word 8 units too hard is known by 3 children in 10,000 with spread 1 and by 3 in 100
+with spread 2.27. Summed over thousands of hard words that difference is large; it is
+the main reason the table is high at low scores (@sec-tail).
+
+![The quirk. (a) One child's ability over age, and that child's thresholds for two words. (b) Thresholds of many children for one word, for two spreads; the shaded part is the children who know the word when their ability is 4 below its difficulty. (c), (d) The resulting probability, on a linear and a log scale. All numbers are illustrative.](model_figs/quirk.png){#fig-quirk width=100%}
+
+**The onset.** Ability only rises and the threshold never moves, so the child crosses
+it once: a word once known stays known. The month of crossing is the onset $T_{iw}$.
+The model works on the child's grid months, so $T_{iw}$ takes a value in
+$\{1, \dots, G_i + 1\}$, with probabilities
 
 $$
 q_{iw1} = F_{iw1}, \qquad
@@ -130,7 +222,8 @@ q_{iw,G_i+1} = 1 - F_{iwG_i} .
 $$
 
 $T = 1$ means known at or before the first grid month; $T = G_i + 1$ means not known by
-the end of the window.
+the end of the window. The quirk itself never appears in the fitting: the model sums
+over the onsets it could have produced.
 
 ## Step 4. The parent answers the CDI (on-form lemmas only)
 
@@ -151,31 +244,59 @@ form, and each is below 0.5. Items a form does not ask contribute nothing.
 ## Step 5. False tokens
 
 A false token is a child-labelled token the child did not say. The model treats these as
-other people's speech landing in the child's channel, so the expected number is
-proportional to the adult tokens of the same lemma:
+other people's speech landing in the child's channel. So the expected number for a
+lemma is built from how much of that lemma the other speakers said:
 
 $$
-\lambda^0_{iw} = \pi_{iw}\, \exp\left(h_{g(w)} + \sigma_\psi\, \psi_w\right)
-\sum_{k=1}^{G_i} N_{ik}\, \exp\left(f_0 + f_1 \frac{t_{ik} - 24}{6} + u_i\right).
+\lambda^0_{iw} =
+\underbrace{\pi_{iw}}_{\text{(b)}}\;
+\underbrace{\exp\left(h_{g(w)} + \sigma_\psi\, \psi_w\right)}_{\text{(d)}}\;
+\sum_{k=1}^{G_i} \underbrace{N_{ik}}_{\text{(a)}}\;
+\underbrace{\exp\left(f_0 + f_1 \frac{t_{ik} - 24}{6} + u_i\right)}_{\text{(c)}} .
 $$
 
-- $f_0$: log false tokens per adult token at 24 months; $f_1$: its change per 6 months.
-- $u_i$: child effect.
-- $h_{g(w)}$: an offset for each of the eight groups (on-form or off-form, by class);
-  on-form nouns are the reference, so there are seven free offsets.
-- $\psi_w \sim \mathrm{N}(0, 1)$: lemma effect, for words the recogniser favours;
-  $\sigma_\psi$ is its spread.
+Term by term, for one child, one lemma and one month:
 
-Each pair then gets its own multiplier, and the count is Poisson given it:
+(a) **How much the others spoke.** $N_{ik}$ is the number of lexicon tokens from
+everyone but the child in grid month $k$.
+
+(b) **How much of it was this word.** $\pi_{iw}$ is the lemma's share of that speech,
+so $N_{ik}\, \pi_{iw}$ is the expected number of adult tokens of $w$ in the month.
+
+(c) **The leak rate.** The exponential is the number of false child-labelled tokens per
+adult token, for this child at this age. $f_0$ is its log at 24 months for a reference
+word; $f_1$ lets it change with age (per 6 months); $u_i$ makes it higher or lower for
+child $i$ (a noisier home, a different recording setup).
+
+(d) **Words that leak more or less.** $h_{g(w)}$ shifts the rate for the lemma's group
+(on-form or off-form, by class: eight groups, on-form nouns as the reference).
+$\psi_w \sim \mathrm{N}(0, 1)$ shifts it for the lemma itself, for words the recogniser
+favours; $\sigma_\psi$ is the size of those shifts.
+
+The sum over $k$ adds the months of the window. *Example with made-up numbers:* 50,000
+adult tokens in a month, of which a share $\pi = 0.001$ are this word, gives 50 adult
+tokens of it. At a leak rate of 0.02 that is 1 expected false token in the month; ten
+such months give $\lambda^0 = 10$.
+
+**The multiplier.** If the count were Poisson with mean $\lambda^0_{iw}$, a pair
+expecting 1 false token would almost never show 15. In the data such pairs occur: a
+song on repeat, or one misattributed stretch of talk. So each pair gets its own
+multiplier, and the count is Poisson given it:
 
 $$
 g^f_{iw} \sim \mathrm{Gamma}(\alpha_f, \alpha_f), \qquad
 M_{iw} \mid g^f_{iw} \sim \mathrm{Poisson}\left(\lambda^0_{iw}\, g^f_{iw}\right).
 $$
 
-The multiplier has mean 1 and standard deviation $\mathrm{cv}_f = \alpha_f^{-1/2}$. It
-says how far the false tokens of this child and lemma stray from what the adult shares
-predict. $\mathrm{cv}_f = 0$ is plain Poisson.
+- $g^f_{iw}$ has mean 1, so $\lambda^0_{iw}$ is still the expected count.
+- Its standard deviation is $\mathrm{cv}_f = \alpha_f^{-1/2}$: the larger, the more the
+  false tokens of single pairs stray from what the adult shares predict.
+  $\mathrm{cv}_f = 0$ is plain Poisson; the fit to the 34 children gives
+  $\alpha_f = 2.3$, that is $\mathrm{cv}_f = 0.66$.
+- With the multiplier summed out, $M_{iw}$ is negative binomial (@sec-counts).
+
+The multiplier is drawn independently for each lemma. A whole misattributed utterance
+raises several lemmas at once, which this cannot represent (@sec-gaps).
 
 ## Step 6. Real tokens
 
@@ -214,7 +335,10 @@ $$
 K_{iw} = M_{iw} + R_{iw} .
 $$
 
-Which tokens are real is not observed.
+Which tokens are real is not observed. @fig-tokens shows the two streams for one child
+and one lemma.
+
+![Expected child-labelled tokens of one lemma for one child, by month (illustrative numbers). False tokens (orange) occur in every month in proportion to the adults' tokens of the lemma. Real tokens (blue) start at the onset. The transcript shows only the total.](model_figs/tokens.png){#fig-tokens width=100%}
 
 ## Step 8. Infant months
 
@@ -247,6 +371,10 @@ not used.
 | $T_{iw}$, $r_0$, $r_1$, $v_i$, $\gamma$, $b$, $g^r_{iw}$ | $R_{iw}$ | real tokens in the window |
 | | $K_{iw} = M_{iw} + R_{iw}$ | observed count |
 | $f_0$, $f_1$, $u_i$, $h$, $\psi_w$, $g^{f0}_{iw}$ | $K^0_{iw}$ | infant-month count (observed) |
+
+## The sequence as a graph
+
+![The model as a plate diagram. A box repeats its contents: over children, over lemmas, and (for the CDI) over administrations; nodes where the child and lemma boxes overlap exist once for each child and lemma. An arrow means "is generated from". "N, π" stands for the observed speech of the other speakers: their token totals and the lemma's share. Not drawn: the multipliers $g^f$ and $g^r$ (inside $M$ and $R$), the separate multiplier of $K^0$, the word class, and the fixed on-form difficulties. $y$ exists for on-form lemmas only, and $z$, $\rho$ and $s_{\mathrm{off}}$ act for off-form lemmas only.](model_figs/plate.png){#fig-plate width=100%}
 
 # The likelihood {#sec-counts}
 
@@ -428,7 +556,7 @@ word the adults say often).
   transcripts the estimate is poor.
 - **Other speakers' token totals** $N_{ik}$ and $N^0_i$.
 
-# Known gaps and approximations
+# Known gaps and approximations {#sec-gaps}
 
 - **Adult word shares are plugged in.** In the earlier model this explained about half
   of the recovery error at low scores. For this model it is being checked.
@@ -450,3 +578,54 @@ word the adults say often).
   abilities among children with the same score.
 - **The thinned sum** for pairs with 100 tokens or more (error at most 0.005 in a
   pair's log probability).
+
+# Why the low end of the table is high {#sec-tail}
+
+*Added 2026-12-09. Numbers are from the fit to the 34 children on the earlier counts
+(`tb11_real`), evaluated at posterior medians.*
+
+At an on-form score of 50 the fit expects 182 off-form lemmas. A hand-checked child
+(Speechome) had 11 at that score, and Mayor & Plunkett's correction gives 6. The 182 is
+a sum of small probabilities over 5,080 lemmas:
+
+| off-form lemmas, by frequency rank | lemmas | mean probability known at score 50 | share of the total |
+|:--|:--|:--|:--|
+| 1 to 250 | 250 | 8.3% | 19% |
+| 251 to 500 | 250 | 5.8% | 13% |
+| 501 to 1,000 | 500 | 4.6% | 21% |
+| 1,001 to 2,000 | 1,000 | 2.5% | 23% |
+| 2,001 to 3,000 | 1,000 | 1.3% | 12% |
+| 3,001 to 4,000 | 1,000 | 0.8% | 7% |
+| 4,001 on | 1,080 | 0.5% | 5% |
+
+At that score the child's ability is 7 to 13 units below these lemmas' difficulties on
+average, and the probabilities are still 0.5% to 8%. Two spreads keep them up:
+
+- the child-by-word spread $s_{\mathrm{off}} = 2.27$ (step 3), against 1 on the form;
+- the word-to-word spread $\tau = 3.9$ (step 2). On the form, where difficulties are
+  known, the same regression on class and frequency leaves a spread of 1.7.
+
+The frequency slope is not flat: $\beta$ is 1.1 to 1.3 per log unit for nouns,
+predicates and function words. Holding the fitted intercepts and slopes and changing
+only the spreads (an illustration, not a refit):
+
+| $\tau$ | $s_{\mathrm{off}}$ | off-form at 50 | at 300 | at 630 |
+|:--|:--|:--|:--|:--|
+| 3.9 (fitted) | 2.27 (fitted) | 180 | 628 | 1,860 |
+| 3.9 | 1 | 60 | 385 | 1,703 |
+| 1.7 | 2.27 | 82 | 396 | 1,685 |
+| 1.7 (as on the form) | 1 (as on the form) | 5 | 109 | 1,335 |
+
+With on-form spreads the same curve gives 5 and 109 where Speechome has 11 and 164, and
+Mayor & Plunkett 6 and 186. So the question is why the fit wants off-form spreads more
+than twice the on-form ones. The leading suspect is the tokens: misattributed speech
+that the false-token term cannot absorb looks like low-ability children knowing hard
+words, and wide spreads are how the model says that.
+
+*Rated age of acquisition as a predictor* (Kuperman et al. 2012; 95% of on-form and 81%
+of off-form lemmas have a rating, 14% of the class "other"). For the on-form
+difficulties, class and frequency explain 39% of the variance, class and rating 41%,
+all three 48% (residual spread 1.71, 1.68, 1.58). Off-form lemmas beyond rank 1,000 are
+rated a median 3 years later than on-form ones (7.3 against 4.3 years), about 2.4 units
+harder at the on-form slope of 0.8 per year.
+
