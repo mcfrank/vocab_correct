@@ -318,3 +318,26 @@ test_that("newest_csvs keeps only the newest run's files", {
   expect_equal(length(newest_csvs(d)), 5)
   expect_equal(newest_csvs(tempfile()), character(0))
 })
+
+test_that("the graded variant puts every month in the window and has no infant term", {
+  des <- list(other = data.frame(child_id = rep(c("a", "b"), each = 6),
+                                 age_month = rep(c(9, 14, 19, 22, 24, 30), 2),
+                                 n_tokens = rep(c(4000, 5000, 3000, 6000, 7000, 3000), 2)),
+              admins = design$admins)
+  s <- simulate_rates(des, lexm, sim_params_rates(), seed = 4, null_max_age = -1)
+  usual <- make_stan_data(lexm, s$months, s$cdi, s$child_counts, s$adult_counts, prior,
+                          bins_per_class = 3, other_months = s$other_months)$stan
+  graded <- make_stan_data(lexm, s$months, s$cdi, s$child_counts, s$adult_counts, prior,
+                           bins_per_class = 3, other_months = s$other_months,
+                           min_age = 0, null_max_age = -1)$stan
+  expect_true(all(usual$N0 > 0))
+  expect_equal(graded$N0, c(0, 0))
+  expect_true(all(graded$K0_on == 0) && all(graded$po_K0 == 0))
+  # child a: CDIs at 12, 18, 24; transcript months 9 to 24 within a month of the last CDI
+  expect_equal(graded$age[1, seq_len(graded$G[1])], c(9, 12, 14, 18, 19, 22, 24))
+  expect_equal(usual$age[1, seq_len(usual$G[1])], c(12, 18, 19, 22, 24))
+  # every child-labelled token of those months is in the window's counts
+  cc <- s$child_counts[s$child_counts$child_id == "a" & s$child_counts$age_month <= 25, ]
+  expect_equal(sum(graded$K_on[1, ]) + sum(matrix(graded$po_K, 2, byrow = TRUE)[1, ]), sum(cc$n))
+  expect_equal(graded$N[1, seq_len(graded$G[1])], c(4000, 0, 5000, 0, 3000, 6000, 7000))
+})

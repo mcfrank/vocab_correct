@@ -30,6 +30,52 @@ lemma_point <- function(res) {
                res$z_off, res$psi_raw_on, res$psi_raw_off))
 }
 
+#' One child's lemmas as the model sees them, on-form first then off-form, in the order
+#' of `st`: `on_form`, `cls`, `pA` (adult share), `delta` (difficulty), `s` (child-by-word
+#' spread) and `ef` (the lemma's factor on the false-token rate).
+lemma_rows <- function(st, p, i) {
+  C <- st$C
+  data.frame(
+    on_form = rep(c(TRUE, FALSE), c(st$J, st$W)),
+    cls = c(st$cls_on, st$cls_off), pA = c(st$pA_on[i, ], st$pA_off[i, ]),
+    delta = c(st$delta_on,
+              p$a_off[st$cls_off] + p$beta_off[st$cls_off] * st$rar_off + p$tau_off * p$z_off +
+                (if (is.null(st$x_off)) 0 else p$g_aoa * st$x_off)),
+    s = rep(c(1, p$s_off), c(st$J, st$W)),
+    ef = c(exp(c(0, p$h_raw[seq_len(C - 1)])[st$cls_on] + p$sigma_psi * p$psi_on),
+           exp(p$h_raw[C - 1 + st$cls_off] + p$sigma_psi * p$psi_off)))
+}
+
+#' What the model expects of one child in a set of months, lemma by lemma.
+#'
+#' For months the fit did not use (a hold-out) or did. Knowledge is taken from the child's
+#' ability and the lemma's difficulty alone, not from the child's tokens of the lemma.
+#'
+#' @param st,p,i as for `child_lemma_table()`
+#' @param ages the months
+#' @param N other speakers' lexicon tokens in each of them
+#' @return `lemma_rows()` plus `lam0` (expected false tokens), `lam1` (expected real
+#'   tokens), `known` (probability the lemma is known, weighted by the months' real-token
+#'   rates), and the probability of two or more tokens from false tokens alone (`two0`)
+#'   and from both streams (`two`)
+months_prediction <- function(st, p, i, ages, N) {
+  d <- lemma_rows(st, p, i)
+  agc <- (ages - 24) / 6
+  th <- p$xi[i] + p$kappa[i] * log((ages + 0.5) / st$a0)
+  d$lam0 <- d$pA * d$ef * sum(N * exp(p$f0 + p$f1 * agc + p$u[i]))
+  rate <- N * exp(p$r0 + p$r1 * agc + p$v[i])
+  cw <- st$p0 * exp(c(0, p$c_raw)[d$cls]) * (d$pA / st$p0)^p$b
+  Fk <- stats::plogis(outer(1 / d$s, th) - d$delta / d$s)
+  d$lam1 <- cw * as.numeric(Fk %*% rate)
+  d$known <- as.numeric(Fk %*% rate) / sum(rate)
+  m <- sapply(0:1, function(n) stats::dnbinom(n, size = p$alpha_f, mu = d$lam0))
+  r <- sapply(0:1, function(n) stats::dnbinom(n, size = p$alpha_r, mu = cw * sum(rate)))
+  d$two0 <- 1 - m[, 1] - m[, 2]
+  d$two <- 1 - (1 - d$known) * (m[, 1] + m[, 2]) -
+    d$known * (m[, 1] * (r[, 1] + r[, 2]) + m[, 2] * r[, 1])
+  d
+}
+
 #' One child's lemmas: the data, and the probability that each is known.
 #'
 #' For every lemma the model sums over the month the child first produced it. This
@@ -53,7 +99,6 @@ child_lemma_table <- function(st, p, i, k = NULL, thin_from = 100) {
   N <- st$N[i, seq_len(g)]; agc <- (ages - 24) / 6
   Fsum <- sum(N * exp(p$f0 + p$f1 * agc + p$u[i]))
   R <- c(rev(cumsum(rev(N * exp(p$r0 + p$r1 * agc + p$v[i])))), 0)
-  C <- st$C
   cc <- c(0, p$c_raw)
 
   # CDI answers at each administration: "yes" answers given at grid month m are counted
@@ -70,22 +115,13 @@ child_lemma_table <- function(st, p, i, k = NULL, thin_from = 100) {
     idx <- st$ps[i]:st$pe[i]
     K_off[st$p_lem[idx]] <- st$p_K[idx]
   }
-  on <- data.frame(
-    on_form = TRUE, cls = st$cls_on, pA = st$pA_on[i, ], K = st$K_on[i, ],
-    delta = st$delta_on, s = 1,
-    ef = exp(c(0, p$h_raw[seq_len(C - 1)])[st$cls_on] + p$sigma_psi * p$psi_on),
-    asked = (yes + no)[, k] > 0, produces = yes[, k] > 0)
-  off <- data.frame(
-    on_form = FALSE, cls = st$cls_off, pA = st$pA_off[i, ], K = K_off,
-    delta = p$a_off[st$cls_off] + p$beta_off[st$cls_off] * st$rar_off + p$tau_off * p$z_off +
-      (if (is.null(st$x_off)) 0 else p$g_aoa * st$x_off),
-    s = p$s_off,
-    ef = exp(p$h_raw[C - 1 + st$cls_off] + p$sigma_psi * p$psi_off),
-    asked = FALSE, produces = FALSE)
-  d <- rbind(on, off)
+  d <- lemma_rows(st, p, i)
+  n_on <- st$J
+  d$K <- c(st$K_on[i, ], K_off)
+  d$asked <- c((yes + no)[, k] > 0, rep(FALSE, st$W))
+  d$produces <- c(yes[, k] > 0, rep(FALSE, st$W))
   d$lam0 <- Fsum * d$pA * d$ef + 1e-12
   cw <- st$p0 * exp(cc[d$cls]) * (d$pA / st$p0)^p$b
-  n_on <- nrow(on)
 
   # rows: lemmas; columns: grid months (Fk) or candidate onsets (q, ll)
   Fk <- stats::plogis(outer(1 / d$s, th) - d$delta / d$s)
@@ -146,11 +182,14 @@ lemma_data_of <- function(res, bv_dir) {
   n_off <- if (res$dims$W < sum(!lexm$on_form)) res$dims$W else NULL
   n_on <- if (res$dims$J < sum(lexm$on_form)) res$dims$J else NULL
   known <- NULL
+  min_age <- if (is.null(res$min_age)) 17 else res$min_age           # older summaries
+  null_max_age <- if (is.null(res$null_max_age)) 11 else res$null_max_age
   if (!is.null(res$truth)) {
     s <- simulate_rates(load_design_rates(bv_dir), lexm, res$truth$par,
-                        seed = as.integer(sub("sim", "", res$tag)))
+                        seed = as.integer(sub("sim", "", res$tag)), null_max_age = null_max_age)
     sd <- make_stan_data(lexm, s$months, s$cdi, s$child_counts, s$adult_counts, prior,
-                         other_months = s$other_months)
+                         other_months = s$other_months, min_age = min_age,
+                         null_max_age = null_max_age)
     st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
     if (isTRUE(res$true_pA)) st <- use_true_pA(st, sd, s$truth$pA)
     lx <- sd$info$lexm
@@ -169,7 +208,7 @@ lemma_data_of <- function(res, bv_dir) {
     other <- data.frame(child_id = mt$child_id, age_month = mt$age_month,
                         n_tokens = mt$n_other_lexicon)
     sd <- make_stan_data(lexm, bv$months, bv$cdi, bv$child_counts, bv$adult_counts, prior,
-                         other_months = other)
+                         other_months = other, min_age = min_age, null_max_age = null_max_age)
     st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
   }
   stopifnot(identical(st$off_keep, res$off_keep), st$I == res$dims$I)   # the fit's own data

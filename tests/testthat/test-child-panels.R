@@ -79,3 +79,25 @@ test_that("averaging over identical draws returns the single-draw table", {
   expect_equal(m[[1]], d)
   expect_equal(m[[2]]$post, child_lemma_table(st, p, 2)$post)
 })
+
+test_that("months_prediction over the window's months gives the table's false tokens", {
+  g <- st$G[1]
+  m <- months_prediction(st, p, 1, st$age[1, seq_len(g)], st$N[1, seq_len(g)])
+  expect_equal(nrow(m), 72)
+  expect_equal(m$lam0, d$lam0, tolerance = 1e-8)
+  expect_true(all(m$two >= m$two0 - 1e-12))        # real tokens only add
+  expect_true(all(m$known > 0 & m$known < 1))
+})
+
+test_that("months_prediction scales with the others' tokens and knows less earlier", {
+  a <- months_prediction(st, p, 1, 14, 1000)
+  b <- months_prediction(st, p, 1, 14, 3000)
+  late <- months_prediction(st, p, 1, 28, 1000)
+  expect_equal(b$lam0, 3 * a$lam0)
+  expect_equal(b$lam1, 3 * a$lam1)
+  expect_equal(a$known, stats::plogis((p$xi[1] + p$kappa[1] * log(14.5 / st$a0) - lemma_rows(st, p, 1)$delta) /
+                                        lemma_rows(st, p, 1)$s))
+  expect_true(all(late$known > a$known))
+  # two or more false tokens: the negative binomial tail
+  expect_equal(a$two0, 1 - stats::pnbinom(1, size = p$alpha_f, mu = a$lam0))
+})

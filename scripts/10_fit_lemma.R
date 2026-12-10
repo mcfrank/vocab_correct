@@ -31,6 +31,11 @@
 # slope prior LEMMA_G_PRIOR ("3.7,1": mean, sd; the on-form slope is 3.7); LEMMA_TAU_PRIOR
 # ("0,1.5") is the prior of the word-to-word spread tau_off ("1.55,0.3" is what the same
 # predictors leave unexplained on the form). LEMMA_SIM_G (0) is the simulated slope.
+# LEMMA_MIN_AGE (17) is the first transcript month of the window and LEMMA_NULL_MAX_AGE (11)
+# the last infant month, whose tokens are all taken as false. The graded variant is
+# LEMMA_MIN_AGE=0 LEMMA_NULL_MAX_AGE=-1: every month is in the window, a child may know
+# a lemma at any age, and nothing is declared false in advance. In a simulation the same
+# two values shape the simulated data (one false-token multiplier for the whole window).
 # LEMMA_CHILD_N (real data; default "n") names the columns of child_lemma_counts.csv summed
 # into the child-labelled counts: "n_s50,n_s80" is the tokens a checker accepted.
 # LEMMA_REUSE_CHAINS (for example "1,2") does not sample: it summarises those chains' CSVs
@@ -60,6 +65,9 @@ env_n <- function(name) if (nzchar(Sys.getenv(name))) as.integer(Sys.getenv(name
 n_off <- env_n("LEMMA_N_OFF")
 n_on <- env_n("LEMMA_N_ON")
 prior <- c(rho0_mean = 0, rho0_sd = 1, rho1_mean = 0, rho1_sd = 1)   # unused by this model
+min_age <- env("LEMMA_MIN_AGE", "17")
+null_max_age <- env("LEMMA_NULL_MAX_AGE", "11")
+cat("window from month", min_age, " infant months up to", null_max_age, "\n")
 ratings <- if (nzchar(Sys.getenv("LEMMA_AOA"))) read.csv(Sys.getenv("LEMMA_AOA")) else NULL
 truth <- NULL
 if (what == "sim") {
@@ -78,9 +86,11 @@ if (what == "sim") {
     cat("simulated persistent miss rate by class:", par$m_miss, " parent sd:", par$sd_m, "\n")
   }
   cat("simulated gamma shapes: real tokens", par$alpha, " false tokens", par$alpha_f, "\n")
-  sim <- simulate_rates(load_design_rates(bv_dir), lexm, par, seed = seed)
+  sim <- simulate_rates(load_design_rates(bv_dir), lexm, par, seed = seed,
+                        null_max_age = null_max_age)
   sd <- make_stan_data(lexm, sim$months, sim$cdi, sim$child_counts, sim$adult_counts, prior,
-                       other_months = sim$other_months)
+                       other_months = sim$other_months, min_age = min_age,
+                       null_max_age = null_max_age)
   st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, ratings = ratings)
   if (Sys.getenv("LEMMA_TRUE_PA") == "1") {
     st <- use_true_pA(st, sd, sim$truth$pA)
@@ -101,9 +111,11 @@ if (what == "sim") {
   other <- data.frame(child_id = mt$child_id, age_month = mt$age_month,
                       n_tokens = mt$n_other_lexicon)
   sd <- make_stan_data(lexm, bv$months, bv$cdi, bv$child_counts, bv$adult_counts, prior,
-                       other_months = other)
+                       other_months = other, min_age = min_age, null_max_age = null_max_age)
   st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, ratings = ratings)
 }
+cat("grid months per child: median", stats::median(st$G), " max", st$Gmax,
+    " children with infant months:", sum(st$N0 > 0), "\n")
 
 model <- Sys.getenv("LEMMA_MODEL", "vocab_lemma")
 stopifnot(model %in% c("vocab_lemma", "vocab_lemma_pois", "vocab_lemma_exact", "vocab_lemma_conv",
@@ -133,7 +145,7 @@ if (nzchar(reuse)) {
                       model = model)
 }
 res <- c(summarise_lemma(fit), list(
-  tag = tag, aoa = Sys.getenv("LEMMA_AOA"), g_prior = st$g_prior, tau_prior = st$tau_prior,
+  tag = tag, min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), g_prior = st$g_prior, tau_prior = st$tau_prior,
   reused_chains = reuse, child_n = child_n, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,
