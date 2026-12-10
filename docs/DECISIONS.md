@@ -966,6 +966,61 @@ rebuild without `--estimate-birth` and refit.
     - Reading: imitation does not rescue the CDI. Together with the human codes, the
       miss rate `e1` near 0.07 is too low; the remaining alternative for unticked
       accepted tokens is checker and transcription error, not imitation.
+  - **Mayor & Plunkett and the Speechome child agree with each other, not with the
+    fit** (Mike asked for the comparison, 2026-12-09). Their two corrections (b = 180,
+    W = 680, alpha = 0.00174, as re-implemented in `docs/HANDOFF_vocab_estimator.md`)
+    at the table's scores, as totals (on-form plus off-form), beside `tb11_real` and
+    the Speechome word births:
+
+    | score | M&P total | Speechome total | `tb11_real` total |
+    |---|---|---|---|
+    | 50 | 56 | 61 | 232 |
+    | 100 | 121 | 138 | 388 |
+    | 200 | 281 | 283 | 665 |
+    | 300 | 486 | 464 | 932 |
+    | 400 | 744 | | 1,221 |
+    | 500 | 1,082 | | 1,574 |
+    | 550 | 1,302 | | 1,808 |
+    | 600 | 1,595 | | 2,147 |
+    | 630 | 1,846 | | 2,493 |
+
+    The fit is 3 to 4 times above both at 50-100 and 1.35 to 1.5 times above M&P from
+    500 up. M&P's scale is CDI items (680), the fit's is on-form lemmas (657), so the
+    top rows are not like for like. M&P's second correction is fit to one diary, and a
+    diary is compared with what the parent reported, so it already absorbs parental
+    misses; the Speechome on-form count is from the word births, not a parent's form.
+  - **The one-off miss rate `e1` is set by the data, not its prior.** Posterior in
+    `tb11_real`: 0.070, sd 0.003 (prior sd 0.04). Children have up to 8 administrations
+    (25 of 34 have 5 or more), and a word ticked on one WS form is unticked on the next
+    1,295 times in 13,477 (9.6%; forms 3 months apart). That inconsistency is what `e1`
+    fits, and with repeated forms an independent miss cannot explain a word that is
+    never ticked (`e1`^n). So a weaker prior on `e1` would change nothing. Mike had
+    asked for the miss rate with a much weaker prior; this is the reason the build is
+    a different parameter.
+  - **Persistent misses: `stan/vocab_lemma_miss.stan`** (the full model plus one
+    thing). The parent of child i persistently misses an on-form lemma of class c with
+    probability `inv_logit(mu_m[c] + sigma_m * eta_m[i])` and then answers no at every
+    administration; otherwise answers err one at a time as before. Only a lemma never
+    ticked can be a persistent miss, so the term is a two-part mixture inside the sum
+    over onsets. Parents differ (`eta_m`) because one rate for all would cap every
+    child's score at (1 - m) of the form, and some children score near the top. Prior:
+    `mu_m` normal(-1.5, 1.5) on the logit (median 0.18, 95% from 0.01 to 0.81;
+    `LEMMA_M_PRIOR`), `sigma_m` half-normal(0, 1). What identifies it: lemmas never
+    ticked whose tokens look like a known word's.
+    - The table keeps its key (the ability at which the *true* on-form count is the
+      score), so `off_tab` means what it did. New `rep_tab`: the count a typical parent
+      would report there. A table keyed on the reported score, and averaged over
+      parents, is built from these afterwards (not written yet).
+    - Simulator: `par$m_miss` (by class), `par$sd_m`; `LEMMA_SIM_MISS`,
+      `LEMMA_SIM_MISS_SD` (0.7). With no miss rate nothing extra is drawn.
+    - Not done: `R/child_panels.R` still uses the one-off errors only, so per-child
+      figures are not valid for this model yet.
+    - Recovery runs (code copy `~/vocab-correct-tb15`, f4d2189; larger bed, 2 chains,
+      400 + 400, as `tb11_gf_estpa`): smoke test 55349033, then, only if it succeeds,
+      `tb15_miss25` (simulated miss rate 0.25, data sets 1 and 2; 55349035, 55349037),
+      `tb15_miss0` (no misses simulated, data set 1; 55349039: does the model find
+      none?) and `tb15_miss25_conv` (misses simulated, old model; 55349041: what
+      ignoring them costs). No real-data fit of this model until these are read.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
