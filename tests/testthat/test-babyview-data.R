@@ -27,3 +27,26 @@ test_that("pair_table windows child tokens and groups lemmas by the last CDI", {
   expect_equal(d$A, c(50, 0, 5))
   expect_equal(d$group, c("on-form, parent: yes", "on-form, parent: no", "off-form"))
 })
+
+test_that("load_babyview sums the chosen child-count columns and drops empty rows", {
+  d <- tempfile(); dir.create(d)
+  write.csv(data.frame(child_id = "a", age_month = 20, n_child = 9, n_child_lexicon = 9,
+                       n_other = 50, n_other_lexicon = 50), file.path(d, "month_totals.csv"), row.names = FALSE)
+  write.csv(data.frame(child_id = "a", age_month = 20, lemma = c("dog", "cat"), n = c(5, 4),
+                       n_unjudged = c(1, 0), n_s0 = c(1, 4), n_s20 = 0, n_s50 = c(1, 0), n_s80 = c(2, 0)),
+            file.path(d, "child_lemma_counts.csv"), row.names = FALSE)
+  write.csv(data.frame(child_id = "a", lemma = "dog", n_adult = 40, n_other = 10),
+            file.path(d, "other_lemma_counts.csv"), row.names = FALSE)
+  write.csv(data.frame(child_id = "a", age_month = 20, form = "WS", item_kind = "word",
+                       category = "animals", item_definition = c("dog", "cat"), value = c("produces", "")),
+            file.path(d, "cdi_items.csv"), row.names = FALSE)
+  lexm <- data.frame(lemma = c("dog", "cat"), on_form = TRUE)
+  forms <- data.frame(form = c("dog", "cat"), stem = c("dog", "cat"), n = 1)
+  ov <- data.frame(item_definition = character(0), lemma = character(0))
+  all <- load_babyview(d, lexm, forms, ov)
+  expect_equal(all$child_counts$n, c(5, 4))
+  acc <- load_babyview(d, lexm, forms, ov, child_n = c("n_s50", "n_s80"))
+  expect_equal(acc$child_counts$lemma, "dog")
+  expect_equal(acc$child_counts$n, 3)
+  expect_error(load_babyview(d, lexm, forms, ov, child_n = "nope"))
+})

@@ -6,10 +6,17 @@
 #' @param lexm output of `prep_lexicon()`
 #' @param forms data/childes_form_stem.csv
 #' @param overrides data-raw/cdi_item_overrides.csv
+#' @param child_n columns of child_lemma_counts.csv summed into the child-labelled count:
+#'   "n" is every child-labelled token; with an export made with a checker score,
+#'   c("n_s50", "n_s80") is the tokens the checker accepts (score 50 or more). Rows left
+#'   with no token are dropped.
 #' @return list: months, cdi, child_counts, adult_counts, admins (raw scores)
-load_babyview <- function(dir, lexm, forms, overrides) {
+load_babyview <- function(dir, lexm, forms, overrides, child_n = "n") {
   mt <- read.csv(file.path(dir, "month_totals.csv"))
   cc <- read.csv(file.path(dir, "child_lemma_counts.csv"))
+  stopifnot(all(child_n %in% names(cc)))
+  cc$n <- rowSums(cc[child_n])
+  cc <- cc[cc$n > 0, c("child_id", "age_month", "lemma", "n")]
   oc <- read.csv(file.path(dir, "other_lemma_counts.csv"))
   it <- read.csv(file.path(dir, "cdi_items.csv"))
   it <- it[it$item_kind == "word", ]

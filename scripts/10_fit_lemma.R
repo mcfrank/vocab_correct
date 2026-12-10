@@ -22,6 +22,8 @@
 # with the last three, LEMMA_FIX_S=1 fixes the off-form spread s_off at 1, and with
 # vocab_lemma_conv LEMMA_FIX_F=1 leaves the false tokens Poisson, and LEMMA_THIN_FROM (100)
 # is the token count from which a pair's sum over splits is thinned (1000000000: never).
+# LEMMA_CHILD_N (real data; default "n") names the columns of child_lemma_counts.csv summed
+# into the child-labelled counts: "n_s50,n_s80" is the tokens a checker accepted.
 # LEMMA_REUSE_CHAINS (for example "1,2") does not sample: it summarises those chains' CSVs
 # already in <LEMMA_OUT>/<tag>_csv, for a fit stopped with some chains finished. Give the
 # same data settings as the original run.
@@ -34,6 +36,7 @@ for (f in c("lexicon.R", "simulate.R", "model_data.R", "babyview_data.R", "recov
 }
 args <- commandArgs(trailingOnly = TRUE)
 what <- args[1]
+child_n <- strsplit(Sys.getenv("LEMMA_CHILD_N", "n"), ",")[[1]]
 seed <- if (length(args) >= 2) as.integer(args[2]) else 1L
 env <- function(name, default) as.numeric(Sys.getenv(name, default))
 out <- Sys.getenv("LEMMA_OUT")
@@ -70,7 +73,8 @@ if (what == "sim") {
 } else {
   bv <- load_babyview(bv_dir, lexm,
                       read.csv("data/childes_form_stem.csv", na.strings = NULL),
-                      read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL))
+                      read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL),
+                      child_n = child_n)
   mt <- read.csv(file.path(bv_dir, "month_totals.csv"))
   other <- data.frame(child_id = mt$child_id, age_month = mt$age_month,
                       n_tokens = mt$n_other_lexicon)
@@ -101,7 +105,7 @@ if (nzchar(reuse)) {
                       model = model)
 }
 res <- c(summarise_lemma(fit), list(
-  tag = tag, reused_chains = reuse, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
+  tag = tag, reused_chains = reuse, child_n = child_n, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,
   dims = st[c("I", "J", "W", "nZ", "nP", "nPn")]))
