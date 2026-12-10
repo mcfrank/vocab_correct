@@ -1090,6 +1090,12 @@ rebuild without `--estimate-birth` and refit.
       tokens pull hard for a wide spread. An informed prior overrides that pull; it
       does not explain it. Watch where the fit strains instead (false-token rate,
       `alpha_r`, the per-child token fit).
+    - Smoke test (55360365, 30 + 20 iterations, 38 min): compiled and sampled without
+      errors, and the four runs started. Not converged (R-hat to 1.4), so not a
+      recovery result: `g_aoa` 4.7 (3.6 to 5.8; simulated 3, prior mean 3.7),
+      `tau_off` 1.0 (simulated 1.0), off-form table above the truth (265 against 204 at
+      the top score). If the full simulations show the same two things, the slope is
+      trading off against the frequency slopes and the prior on it needs rethinking.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
