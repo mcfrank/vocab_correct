@@ -1403,6 +1403,38 @@ rebuild without `--estimate-birth` and refit.
       counts run at roughly half the on-form count across the range and the table
       at two to three times that; by 25 to 30 months about half of a child's
       modelled vocabulary is off-form lemmas with no accepted token.
+  - **Model-free table by score band** (Mike, 2026-12-11; `admin_pair_table()`,
+    `scripts/20_rate_mixing_bands.R`, `results/rate_mixing_bands_v4_acc.csv` and
+    `_rates.csv`). Rate mixing around each CDI (its month and one either side),
+    v4 accepted tokens, three frequency bins, administrations pooled by score;
+    90% intervals resample children. Two baselines for the false-token rate.
+    Single-child homes (28, 12, 8, 10, 10 administrations), off-form lemmas per
+    administration at mean ticked 20 / 89 / 223 / 363 / 520:
+    - baseline = unticked checklist lemmas around the same CDI: 13 (8-23), 30
+      (20-195), 42 (20-108), 83 (29-226), 244 (63-806);
+    - baseline = the same children's infant months: 68 (47-124), 311 (222-440),
+      793 (560-920), 818 (654-1,390), 1,587 (1,342-1,922);
+    - the single-child model table at those scores: about 120 at 89, 314, 563,
+      1,023 (66 at 50).
+    - The infant baseline also says how many unticked checklist lemmas the child
+      says: 25, 65, 142, 95, 61 per administration. At a mean of 20 ticked that
+      would mean parents report under half of the checklist words their child
+      says. Either that is so, or the false-token rate rises once the child talks
+      and the infant months do not give its level. The unticked baseline is the
+      opposite bound: it counts every token of an unticked word as false, and the
+      estimate leans low besides (49% of off-form pairs have no other-speaker
+      token and count as unknown; negative shares are zero).
+    - The reason the first number is small: off-form lemmas get no more
+      child-labelled tokens per other-speaker token than unticked checklist lemmas
+      do, except among the most frequent lemmas (single-child homes, 0-50 band:
+      0.59 against 1.86 per 100 for lemmas other speakers say under 50 times,
+      1.87 against 0.67 for those said 200+ times; ticked 24.5 and 8.2).
+    - All 34 children, unticked baseline: 2, 17, 25, 71, 136 at mean ticked 19,
+      94, 223, 369, 533 (model table 240, 470, 738, 1,195 from 94 up).
+    - So the outside checks (11 and 164; 6, 186, 1,216) lie between the two
+      baselines, nearer the unticked one, and the model sits two to four times
+      above the unticked-baseline estimate at every score. What separates the
+      readings is one quantity: how many tokens of unticked words are the child's.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,

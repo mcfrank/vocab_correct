@@ -81,6 +81,49 @@ pair_table <- function(bv, lexm, min_age = 17, max_gap = 1) {
   d[!is.na(d$group), ]
 }
 
+#' Child-labelled and expected other-speaker tokens per lemma around every CDI.
+#'
+#' One block of rows per administration, for `rate_mixing()` by score. The window is the
+#' administration's month and `half_window` months either side. Other speakers' counts of
+#' a lemma are known per child, not per month, so a lemma's exposure in the window is the
+#' window's other-speaker tokens times the lemma's share of the child's other-speaker
+#' tokens. Windows of administrations close together overlap.
+#'
+#' @param bv output of `load_babyview()`
+#' @param lexm output of `prep_lexicon()`
+#' @param other data frame child_id, age_month, n_tokens: other speakers' tokens by month
+#' @param half_window months either side of the administration
+#' @return data frame: child, age, score (on-form lemmas ticked), lemma, group (as in
+#'   `pair_table()`; on-form lemmas the form did not ask about are dropped), A_all (other
+#'   speakers' tokens of the lemma over all the child's recordings), A (expected in the
+#'   window), K (child-labelled tokens in the window). Administrations with no
+#'   other-speaker tokens in the window are left out.
+admin_pair_table <- function(bv, lexm, other, half_window = 1) {
+  rows <- list()
+  for (id in sort(unique(bv$cdi$child_id))) {
+    ac <- bv$adult_counts[bv$adult_counts$child_id == id, ]
+    A_all <- ac$n[match(lexm$lemma, ac$lemma)]
+    A_all[is.na(A_all)] <- 0
+    cdi <- bv$cdi[bv$cdi$child_id == id, ]
+    for (a in sort(unique(cdi$age_month))) {
+      win <- (a - half_window):(a + half_window)
+      N <- sum(other$n_tokens[other$child_id == id & other$age_month %in% win])
+      if (N == 0 || sum(A_all) == 0) next
+      cc <- bv$child_counts[bv$child_counts$child_id == id & bv$child_counts$age_month %in% win, ]
+      K <- as.numeric(tapply(cc$n, cc$lemma, sum)[lexm$lemma])
+      K[is.na(K)] <- 0
+      cd <- cdi[cdi$age_month == a, ]
+      y <- cd$produces[match(lexm$lemma, cd$lemma)]
+      group <- ifelse(!lexm$on_form, "off-form",
+                      ifelse(y == 1, "on-form, parent: yes", "on-form, parent: no"))
+      d <- data.frame(child = id, age = a, score = sum(y[lexm$on_form], na.rm = TRUE),
+                      lemma = lexm$lemma, group, A_all, A = N * A_all / sum(A_all), K)
+      rows[[length(rows) + 1]] <- d[!is.na(d$group), ]
+    }
+  }
+  do.call(rbind, rows)
+}
+
 #' Share of off-form lemmas known, by rate mixing.
 #'
 #' Within a bin of adult count, child-labelled tokens per adult token are f for lemmas

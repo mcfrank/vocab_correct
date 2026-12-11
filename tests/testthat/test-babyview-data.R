@@ -28,6 +28,27 @@ test_that("pair_table windows child tokens and groups lemmas by the last CDI", {
   expect_equal(d$group, c("on-form, parent: yes", "on-form, parent: no", "off-form"))
 })
 
+test_that("admin_pair_table windows tokens and exposure around each CDI", {
+  lexm <- data.frame(lemma = c("dog", "cat", "run", "cow"), on_form = c(TRUE, TRUE, FALSE, TRUE))
+  bv <- list(
+    cdi = data.frame(child_id = "a", age_month = c(18, 18, 24, 24),
+                     lemma = c("dog", "cat", "dog", "cat"), produces = c(0, 0, 1, 0)),
+    child_counts = data.frame(child_id = "a", age_month = c(12, 19, 25, 30),
+                              lemma = c("dog", "dog", "run", "dog"), n = c(9, 2, 1, 7)),
+    adult_counts = data.frame(child_id = "a", lemma = c("dog", "run"), n = c(60, 40)))
+  other <- data.frame(child_id = "a", age_month = c(17, 19, 22, 25), n_tokens = c(100, 100, 500, 50))
+  d <- admin_pair_table(bv, lexm, other)
+  expect_equal(nrow(d), 6)                                   # cow was not asked: dropped
+  first <- d[d$age == 18, ]; second <- d[d$age == 24, ]
+  expect_equal(first$K, c(2, 0, 0))                          # months 17 to 19
+  expect_equal(first$A, c(120, 0, 80))                       # 200 tokens x shares 0.6, 0, 0.4
+  expect_equal(second$K, c(0, 0, 1))                         # months 23 to 25
+  expect_equal(second$A, c(30, 0, 20))
+  expect_equal(second$group, c("on-form, parent: yes", "on-form, parent: no", "off-form"))
+  expect_equal(unique(first$score), 0); expect_equal(unique(second$score), 1)
+  expect_equal(nrow(admin_pair_table(bv, lexm, other[0, ])), NULL)   # no exposure: nothing
+})
+
 test_that("load_babyview sums the chosen child-count columns and drops empty rows", {
   d <- tempfile(); dir.create(d)
   write.csv(data.frame(child_id = "a", age_month = 20, n_child = 9, n_child_lexicon = 9,
