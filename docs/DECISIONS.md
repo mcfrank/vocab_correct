@@ -1517,6 +1517,40 @@ rebuild without `--estimate-birth` and refit.
       think about the difficulty distribution first).
     - Per-child version of the ticked/heard counts:
       `figs/children/cdi_vs_transcripts_children_merged.png` (script 21).
+  - **Where the off-form mass sits, and a screen of difficulty-distribution shapes
+    (Mike, 2026-12-11: think about the form of the difficulty estimator before
+    refitting; hypothesis: "LOTS of low-frequency words" at non-zero probability).**
+    Single-child fit `tb18_v4_acc_single`; per-child posterior probabilities from
+    100 draws (`scripts/16_child_posterior.R`, Sherlock job 55551134); four-panel
+    figures for a low- and a high-score child in `figs/children/`.
+    - Off-form lemmas in four groups by evidence (the child has 2+ accepted tokens;
+      1 token; none, but another child has 2+; no child has 2+). The last group is
+      about 3,500 to 3,800 of the 5,080 lemmas for every child. Its mean probability
+      of being known is 0.02 to 0.04 for the children with under 300 ticked and 0.26
+      for the highest-scoring child, where it supplies about half of the off-form
+      total. So the hypothesis holds at the top of the table and not at the bottom.
+    - Exploratory screen (scratch scripts, not in the repo): everything but the
+      off-form difficulties held at the fit's point values; each lemma's difficulty
+      likelihood computed on a grid from all children's tokens; hyperparameters of a
+      difficulty prior then fitted by marginal likelihood. With the model's own
+      normal prior it gives sd 3.10 and 51 / 382 / 1,891 off-form at 50 / 300 / 630
+      (the fit: 3.44 and 66 / 437 / 1,962), so it is a usable screen, about 20% low.
+      - At score 50, 40 of the 51 come from the 674 lemmas that 2+ children have 2+
+        tokens of, and 5 from the 3,186 lemmas with no accepted token from any child.
+      - Shape: a Student-t residual converges to the normal (df in the thousands);
+        a two-piece normal is nearly symmetric (2.74 easier side, 3.76 harder side,
+        log-likelihood +0.6). **The data do not ask for heavy or skewed tails.** This
+        retracts the "leading candidate" of the stock-take above. (A two-group
+        mixture collapsed to a spike narrower than the grid; not interpretable.)
+      - Mean function: adding the CHILDES child-to-input token ratio under 36 months,
+        a number-word indicator and an interjection indicator raises the
+        log-likelihood by 267 for 3 parameters and cuts the residual sd from 3.10 to
+        1.94 (number words 6.0 easier, interjections 1.3, ratio 2.6 per sd). The
+        table does not fall: 52 / 431 / 2,069. Fewer lemmas carry the mass (80% of
+        it at score 50 on 237 lemmas instead of 307).
+    - Reading: sharper difficulties make panel 4 sparser but do not lower the
+      totals. At the top the total is the mean function extrapolated to lemmas the
+      transcripts say almost nothing about. Not yet tested in Stan; no refit run.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
