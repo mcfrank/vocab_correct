@@ -1267,6 +1267,36 @@ rebuild without `--estimate-birth` and refit.
       multi-child table should not.
     - The flag is from voice types, not from the family registry, and 11 children
       have none. A registry-based sibling indicator would be better.
+  - **Single-child and multi-child homes fitted separately** (collected 2026-12-10;
+    `fits/lemma_tb18/`, `results/lemma_table_tb18_v4_acc_{single,multi}.csv`; both
+    converged, R-hat at most 1.06, no divergences). Off-form lemmas with 90% intervals:
+
+    | fit | children | 50 | 300 | 630 | `s_off` | `tau_off` | `e1` | `f1` |
+    |---|---|---|---|---|---|---|---|---|
+    | all (`tb14_v4_acc`) | 34 | 150 (131-172) | 602 (565-641) | 1,908 | 1.83 | 3.9 | 0.073 | 0.54 |
+    | multi-child | 12 | 145 (116-179) | 549 (477-626) | 1,705 | 1.73 | 4.6 | 0.075 | 0.18 |
+    | single-child | 11 | 66 (44-95) | 437 (358-515) | 1,962 | 0.91 | 3.4 | 0.049 | 1.40 |
+    | Speechome | 1 | 11 | 164 | | | | | |
+    | Mayor & Plunkett | | 6 | 186 | 1,216 | | | | |
+
+    - As predicted, the low end comes down in single-child homes (66 against 145)
+      and not in multi-child homes. The child-by-word spread falls to 0.91 (0.64 to
+      1.20), the on-form value. The one-off miss rate falls from 0.075 to 0.049 and
+      the false-yes rate from 0.012 to 0.0065: in multi-child homes a sibling's
+      tokens of unticked words read as words the parent missed.
+    - It is still 6 times the Speechome child at 50 and 2.5 times at 300.
+    - The single-child fit's false stream is not believable: `f1` = 1.40, the false
+      rate per other-speaker token growing 4 times per 6 months (prior
+      normal(0.3, 0.5)), `alpha_f` 0.40. It joins a near-zero infant rate to a false
+      share of 35 to 45% of tokens at 20 to 26 months, and beyond the children's
+      windows it predicts 3 times more false tokens than there are tokens
+      (`results/holdout_months_tb18_v4_acc_single.csv`). Within the fitted months and
+      the held-out months 12 to 16 the totals fit (0.67 to 1.06 of expected). So in
+      these homes the split between false and real tokens after 17 months is set by
+      the model's shape, not by data, and the table depends on it. The human
+      validation of the checker at 18 months and over would pin it.
+    - `tb14_v4_all` (all child-labelled tokens, 34 children) did not converge: 471
+      divergences, R-hat 1.77. Not used.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
