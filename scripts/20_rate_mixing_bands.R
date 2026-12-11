@@ -35,8 +35,10 @@ child_n <- if (length(args) >= 2) strsplit(args[2], ",")[[1]] else c("n_s50", "n
 out <- if (length(args) >= 3) args[3] else "results/rate_mixing_bands.csv"
 set.seed(1)
 lexm <- prep_lexicon(read.csv("data/lexicon.csv"), read.csv("data/on_form_delta.csv"))
+merges <- read_merges()        # LEMMA_MERGES=data-raw/lemma_merges.csv folds variants into their lemma
+if (!is.null(merges)) lexm <- merge_lexicon(lexm, merges)
 bv <- load_babyview(bv_dir, lexm, read.csv("data/childes_form_stem.csv", na.strings = NULL),
-                    read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL), child_n = child_n)
+                    read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL), child_n = child_n, merges = merges)
 mt <- read.csv(file.path(bv_dir, "month_totals.csv"))
 d <- admin_pair_table(bv, lexm, data.frame(child_id = mt$child_id, age_month = mt$age_month,
                                            n_tokens = mt$n_other_lexicon))

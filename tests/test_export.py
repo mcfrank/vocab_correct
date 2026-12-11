@@ -101,5 +101,53 @@ class ScoreBandTest(unittest.TestCase):
         self.assertEqual(ex.band_names((50,)), ["n_unjudged", "n_s0", "n_s50"])
 
 
+class JoinTest(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        p = lambda n: os.path.join(self.d, n)
+        write(p("lex.csv"), ["lemma", "proper", "on_form"],
+              [[w, "FALSE", "TRUE"] for w in ["uhoh", "oh", "uh", "icecream", "ice", "cream",
+                                               "glass", "glasses", "cockadoodledoo", "doo"]])
+        write(p("forms.csv"), ["form", "stem", "n"], [["glasses", "glass", 9]])
+        write(p("joins.csv"), ["forms", "lemma", "note"],
+              [["uh oh", "uhoh", ""], ["ice cream", "icecream", ""], ["glasses", "glasses", ""],
+               ["cock a doodle doo", "cockadoodledoo", ""], ["night night", "nightnight", ""]])
+        k = lambda word, lemma, score, who="KCHI", day=610: ["bv01", day, who, word, lemma, score]
+        write(p("tok.csv"), ["child_id", "age_days", "speaker", "word", "lemma", "kchi_score"],
+              [k("Uh", "uh", "90"), k("-", "-", "90"), k("oh", "oh", "30"),      # joined, lowest score
+               k("oh", "oh", "90"),                                               # on its own
+               k("ice", "ice", "90"), k("cream", "cream", ""),                    # joined, unjudged
+               k("ice", "ice", "90"), k("cream", "cream", "90", who="FEM"),       # two speakers: not joined
+               k("glasses", "glass", "90"),                                       # single form
+               k("cock", "cock", "90"), k("a", "a", "90"), k("doodle", "doodle", "90"),
+               k("doo", "doo", "90"),                                             # four pieces
+               k("uh", "uh", "90"), k("oh", "oh", "90", day=640)])                # two days: not joined
+        lex = ex.load_lexicon(p("lex.csv"))
+        self.joins = ex.load_joins(p("joins.csv"), lex)
+        self.m = ex.export(p("tok.csv"), p("out"), lex, ex.load_forms(p("forms.csv")), lemma="lemma",
+                           score="kchi_score", joins=self.joins)
+        self.rows = {(r["age_month"], r["lemma"]): r for r in read(os.path.join(p("out"), "child_lemma_counts.csv"))}
+
+    def test_joins_dropped_when_lemma_not_in_lexicon(self):
+        self.assertNotIn(("night", "night"), self.joins)
+
+    def test_runs_are_one_token(self):
+        n = {k: int(r["n"]) for k, r in self.rows.items()}
+        self.assertEqual(n, {("20", "uhoh"): 1, ("20", "oh"): 1, ("20", "icecream"): 1, ("20", "ice"): 1,
+                             ("20", "glasses"): 1, ("20", "cockadoodledoo"): 1, ("20", "uh"): 1,
+                             ("21", "oh"): 1})
+        self.assertEqual(self.m["tokens_made_by_joins"],
+                         {"cockadoodledoo": 1, "glasses": 1, "icecream": 1, "uhoh": 1})
+
+    def test_score_of_a_joined_token(self):
+        self.assertEqual(self.rows[("20", "uhoh")]["n_s20"], "1")       # lowest of 90 and 30
+        self.assertEqual(self.rows[("20", "icecream")]["n_unjudged"], "1")
+
+    def test_rows_counted(self):
+        self.assertEqual(self.m["n_token_rows"], 15)
+        other = read(os.path.join(self.d, "out", "other_lemma_counts.csv"))
+        self.assertEqual([(r["lemma"], r["n_adult"]) for r in other], [("cream", "1")])
+
+
 if __name__ == "__main__":
     unittest.main()

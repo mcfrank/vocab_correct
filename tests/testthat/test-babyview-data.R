@@ -72,6 +72,40 @@ test_that("load_babyview sums the chosen child-count columns and drops empty row
   expect_error(load_babyview(d, lexm, forms, ov, child_n = "nope"))
 })
 
+test_that("merge_lexicon folds variants into their lemma", {
+  lexm <- data.frame(lemma = c("dog", "doggie", "run", "mommy", "mama"), p = c(.4, .1, .2, .2, .1),
+                     cls = 1, on_form = c(TRUE, FALSE, FALSE, TRUE, TRUE), lp = 0,
+                     delta = c(1, NA, NA, 2, 3), on_wg = c(FALSE, FALSE, FALSE, FALSE, TRUE))
+  mg <- data.frame(lemma = c("doggie", "mama", "absent"), into = c("dog", "mommy", "dog"))
+  m <- merge_lexicon(lexm, mg)
+  expect_equal(m$lemma, c("dog", "run", "mommy"))
+  expect_equal(m$p, c(.5, .2, .3))
+  expect_equal(m$delta, c(1, NA, 2))                 # the joined lemma keeps its difficulty
+  expect_equal(m$on_wg, c(FALSE, FALSE, TRUE))
+  expect_equal(m$lp, log(m$p))
+  expect_equal(merged_lemma(c("doggie", "cat"), mg), c("dog", "cat"))
+  expect_error(merge_lexicon(lexm, data.frame(lemma = c("doggie", "dog"), into = c("dog", "run"))))
+})
+
+test_that("load_babyview counts variants under their lemma when given merges", {
+  d <- tempfile(); dir.create(d)
+  write.csv(data.frame(child_id = "a", age_month = 20, n_child = 9, n_child_lexicon = 9,
+                       n_other = 50, n_other_lexicon = 50), file.path(d, "month_totals.csv"), row.names = FALSE)
+  write.csv(data.frame(child_id = "a", age_month = 20, lemma = c("dog", "doggie"), n = c(5, 4)),
+            file.path(d, "child_lemma_counts.csv"), row.names = FALSE)
+  write.csv(data.frame(child_id = "a", lemma = c("dog", "doggie"), n_adult = c(40, 7), n_other = c(10, 3)),
+            file.path(d, "other_lemma_counts.csv"), row.names = FALSE)
+  write.csv(data.frame(child_id = "a", age_month = 20, form = "WS", item_kind = "word",
+                       category = "animals", item_definition = "dog", value = "produces"),
+            file.path(d, "cdi_items.csv"), row.names = FALSE)
+  lexm <- data.frame(lemma = "dog", on_form = TRUE)
+  forms <- data.frame(form = "dog", stem = "dog", n = 1)
+  ov <- data.frame(item_definition = character(0), lemma = character(0))
+  bv <- load_babyview(d, lexm, forms, ov, merges = data.frame(lemma = "doggie", into = "dog"))
+  expect_equal(bv$child_counts$lemma, "dog"); expect_equal(bv$child_counts$n, 9)
+  expect_equal(bv$adult_counts$n, 60)
+})
+
 test_that("subset_children keeps the chosen children in every table", {
   bv <- list(
     cdi = data.frame(child_id = c("a", "b", "c"), age_month = 18, lemma = "dog", produces = 1),

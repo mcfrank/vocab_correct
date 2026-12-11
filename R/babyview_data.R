@@ -11,13 +11,19 @@
 #'   c("n_s50", "n_s80") is the tokens the checker accepts (score 50 or more). Rows left
 #'   with no token are dropped.
 #' @return list: months, cdi, child_counts, adult_counts, admins (raw scores)
-load_babyview <- function(dir, lexm, forms, overrides, child_n = "n") {
+load_babyview <- function(dir, lexm, forms, overrides, child_n = "n", merges = NULL) {
   mt <- read.csv(file.path(dir, "month_totals.csv"))
   cc <- read.csv(file.path(dir, "child_lemma_counts.csv"))
   stopifnot(all(child_n %in% names(cc)))
   cc$n <- rowSums(cc[child_n])
   cc <- cc[cc$n > 0, c("child_id", "age_month", "lemma", "n")]
   oc <- read.csv(file.path(dir, "other_lemma_counts.csv"))
+  if (!is.null(merges)) {                 # variants counted under their checklist lemma
+    cc$lemma <- merged_lemma(cc$lemma, merges)
+    cc <- stats::aggregate(n ~ child_id + age_month + lemma, cc, sum)
+    oc$lemma <- merged_lemma(oc$lemma, merges)
+    oc <- stats::aggregate(cbind(n_adult, n_other) ~ child_id + lemma, oc, sum)
+  }
   it <- read.csv(file.path(dir, "cdi_items.csv"))
   it <- it[it$item_kind == "word", ]
   it$produces <- as.integer(!is.na(it$value) & it$value == "produces")
@@ -41,6 +47,45 @@ load_babyview <- function(dir, lexm, forms, overrides, child_n = "n") {
     adult_counts = data.frame(child_id = oc$child_id, lemma = oc$lemma,
                               n = oc$n_adult + oc$n_other),
     admins = admins)
+}
+
+#' The merge table to use: the file named by the environment variable LEMMA_MERGES
+#' (normally data-raw/lemma_merges.csv), or NULL when it is not set.
+read_merges <- function(path = Sys.getenv("LEMMA_MERGES")) {
+  if (nzchar(path)) utils::read.csv(path) else NULL
+}
+
+#' The lemma each lemma is counted under.
+#'
+#' @param lemma character vector
+#' @param merges data frame `lemma`, `into` (data-raw/lemma_merges.csv): variants of one
+#'   word that are folded into a single lemma
+merged_lemma <- function(lemma, merges) {
+  m <- match(lemma, merges$lemma)
+  ifelse(is.na(m), lemma, merges$into[m])
+}
+
+#' Fold lemma variants into one lemma in a prepared lexicon.
+#'
+#' The variant's row is dropped and its input share added to the lemma it joins, which
+#' keeps its own class and difficulty and is on a form if either was. Pass the result to
+#' `load_babyview()` together with the same `merges`.
+#'
+#' @param lexm output of `prep_lexicon()`
+#' @param merges data frame `lemma`, `into`; rows naming a lemma not in `lexm` are ignored
+merge_lexicon <- function(lexm, merges) {
+  merges <- merges[merges$lemma %in% lexm$lemma & merges$into %in% lexm$lemma, ]
+  stopifnot(!any(merges$into %in% merges$lemma), !anyDuplicated(merges$lemma))
+  from <- match(merges$lemma, lexm$lemma); to <- match(merges$into, lexm$lemma)
+  for (j in seq_along(from)) {
+    lexm$p[to[j]] <- lexm$p[to[j]] + lexm$p[from[j]]
+    lexm$on_form[to[j]] <- lexm$on_form[to[j]] || lexm$on_form[from[j]]
+    lexm$on_wg[to[j]] <- lexm$on_wg[to[j]] || lexm$on_wg[from[j]]
+  }
+  lexm$lp <- log(lexm$p)
+  out <- lexm[-from, ]
+  rownames(out) <- NULL
+  out
 }
 
 #' Keep only some children in the output of `load_babyview()`.

@@ -64,6 +64,10 @@ csv_dir <- file.path(out, paste0(tag, "_csv"))
 dir.create(csv_dir, recursive = TRUE, showWarnings = FALSE)
 
 lexm <- prep_lexicon(read.csv("data/lexicon.csv"), read.csv("data/on_form_delta.csv"))
+merges <- read_merges()        # LEMMA_MERGES: variants folded into their checklist lemma
+if (!is.null(merges)) lexm <- merge_lexicon(lexm, merges)
+cat("lemma merges:", if (is.null(merges)) "none" else Sys.getenv("LEMMA_MERGES"), " lemmas:", nrow(lexm),
+    " on-form:", sum(lexm$on_form), "\n")
 env_n <- function(name) if (nzchar(Sys.getenv(name))) as.integer(Sys.getenv(name)) else NULL
 n_off <- env_n("LEMMA_N_OFF")
 n_on <- env_n("LEMMA_N_ON")
@@ -109,7 +113,7 @@ if (what == "sim") {
   bv <- load_babyview(bv_dir, lexm,
                       read.csv("data/childes_form_stem.csv", na.strings = NULL),
                       read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL),
-                      child_n = child_n)
+                      child_n = child_n, merges = merges)
   if (nzchar(Sys.getenv("LEMMA_KIDS"))) {
     bv <- subset_children(bv, readLines(Sys.getenv("LEMMA_KIDS")))
     cat("children kept:", length(unique(bv$cdi$child_id)), "\n")
@@ -154,7 +158,7 @@ if (nzchar(reuse)) {
                       model = model)
 }
 res <- c(summarise_lemma(fit), list(
-  tag = tag, kids_file = Sys.getenv("LEMMA_KIDS"), min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), g_prior = st$g_prior, tau_prior = st$tau_prior, f1_prior = st$f1_prior,
+  tag = tag, kids_file = Sys.getenv("LEMMA_KIDS"), merges_file = Sys.getenv("LEMMA_MERGES"), min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), g_prior = st$g_prior, tau_prior = st$tau_prior, f1_prior = st$f1_prior,
   reused_chains = reuse, child_n = child_n, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,

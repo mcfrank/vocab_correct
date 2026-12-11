@@ -25,6 +25,15 @@ Output (CSV, in --out)
 Lemma for a token: its lemma column if that is in the lexicon; otherwise the most common
 CHILDES stem for its surface form, if that is in the lexicon; otherwise none.
 
+With --joins (data-raw/token_joins.csv: `forms`, space-separated surface forms, and
+`lemma`), a run of consecutive tokens that spells one of the listed items is counted as
+one token of that lemma ("uh oh" -> uhoh, "ice cream" -> icecream), and a single listed
+form takes the listed lemma whatever the lemma column says ("glasses" -> glasses). The
+tokens of a run must share child, age in days and speaker (and --utterance, if given);
+hyphen tokens between them are skipped; the longest run wins. Rows are assumed to be in
+transcript order. A joined child token is unjudged if any piece is, and otherwise has the
+lowest score of its pieces. manifest.json counts the joins per lemma.
+
 With --score (a 0-100 column saying how sure a checker is that the target child said a
 child-labelled token; empty when the token was not judged), child_lemma_counts.csv keeps
 n and adds n_unjudged and one column per score band, named by the band's lower edge:
@@ -65,6 +74,57 @@ def resolve(lemma, form, lexicon, forms):
     return stem if stem in lexicon else None
 
 
+def load_joins(path, lexicon):
+    """{tuple of surface forms: lemma} for the joins whose lemma is in the lexicon."""
+    with open(path, newline="") as f:
+        return {tuple(r["forms"].lower().split()): r["lemma"] for r in csv.DictReader(f)
+                if r["lemma"] in lexicon}
+
+
+def joined(rows, joins, word, same):
+    """Group consecutive rows that spell a listed item.
+
+    rows: an iterable of dicts in transcript order. joins: from load_joins(). same: the
+    columns a run's rows must share. Yields (pieces, lemma, n_rows): `pieces` is the list
+    of rows counted as one token (hyphen rows inside a run are dropped), `lemma` the
+    listed lemma, or None for an ordinary single row, and `n_rows` the rows used up.
+    """
+    longest = max((len(k) for k in joins), default=1)
+    rows = iter(rows)
+    buf = []
+
+    def fill(n):
+        while len(buf) < n:
+            r = next(rows, None)
+            if r is None:
+                return
+            buf.append(r)
+
+    form = lambda r: (r[word] or "").lower().strip()
+    while True:
+        fill(2 * longest)
+        if not buf:
+            return
+        key = [buf[0][c] for c in same]
+        run, used, best = [], 0, None       # rows of the run so far; rows consumed; best match
+        for i, r in enumerate(buf):
+            if [r[c] for c in same] != key:
+                break
+            if form(r) == "-" and run:
+                continue
+            run.append(r)
+            if tuple(form(x) for x in run) in joins:
+                best = (list(run), i + 1)
+            if len(run) == longest:
+                break
+        if best:
+            pieces, used = best
+            yield pieces, joins[tuple(form(x) for x in pieces)], used
+            del buf[:used]
+        else:
+            yield [buf.pop(0)], None, 1
+
+
 def band_names(bands):
     """Column names for unjudged tokens and each score band."""
     return ["n_unjudged"] + ["n_s%g" % b for b in (0, *bands)]
@@ -79,23 +139,30 @@ def band_of(score, bands):
 
 def export(tokens, out, lexicon, forms, child="child_id", age_days="age_days",
            speaker="speaker", target="KCHI", adults=("FEM", "MAL"), word="word", lemma=None,
-           score=None, bands=(20, 50, 80)):
+           score=None, bands=(20, 50, 80), joins=None, utterance=None):
     child_n = collections.Counter()     # (child, month, lemma)
     child_b = collections.Counter()     # (child, month, lemma, band index), with score only
     other_n = collections.Counter()     # (child, lemma, is_adult)
     totals = collections.defaultdict(lambda: [0, 0, 0, 0])
     n_rows = n_skipped = 0
+    n_joined = collections.Counter()    # lemma -> tokens made by a join
+    same = [child, age_days, speaker] + ([utterance] if utterance else [])
     with open(tokens, newline="") as f:
-        for r in csv.DictReader(f):
-            n_rows += 1
+        for pieces, joined_lemma, used in joined(csv.DictReader(f), joins or {}, word, same):
+            r = pieces[0]
+            n_rows += used
             try:
                 month = int(float(r[age_days]) / 30.44)
             except (TypeError, ValueError):
-                n_skipped += 1
+                n_skipped += used
                 continue
-            form = (r[word] or "").lower().strip()
-            lem = (r[lemma] or "").lower().strip() if lemma else form
-            lem = resolve(lem, form, lexicon, forms)
+            if joined_lemma:
+                lem = joined_lemma
+                n_joined[lem] += 1
+            else:
+                form = (r[word] or "").lower().strip()
+                lem = (r[lemma] or "").lower().strip() if lemma else form
+                lem = resolve(lem, form, lexicon, forms)
             kid, is_child = r[child], r[speaker] == target
             tot = totals[(kid, month)]
             tot[0 if is_child else 2] += 1
@@ -105,7 +172,8 @@ def export(tokens, out, lexicon, forms, child="child_id", age_days="age_days",
             if is_child:
                 child_n[(kid, month, lem)] += 1
                 if score:
-                    child_b[(kid, month, lem, band_of(r[score], bands))] += 1
+                    band = min(band_of(x[score], bands) for x in pieces)   # 0 = unjudged
+                    child_b[(kid, month, lem, band)] += 1
             else:
                 other_n[(kid, lem, r[speaker] in adults)] += 1
 
@@ -136,7 +204,8 @@ def export(tokens, out, lexicon, forms, child="child_id", age_days="age_days",
         n_other_tokens=sum(v[2] for v in totals.values()),
         n_other_tokens_lexicon=sum(v[3] for v in totals.values()),
         n_lemmas_exported=len(exported), all_lemmas_in_lexicon=exported <= lexicon,
-        lemma_column_used=lemma is not None, target_child_value=target, adult_values=list(adults))
+        lemma_column_used=lemma is not None, target_child_value=target, adult_values=list(adults),
+        tokens_made_by_joins=dict(sorted(n_joined.items())))
     if score:
         manifest.update(score_column=score, score_bands=list(bands),
                         n_child_tokens_lexicon_by_band={
@@ -162,8 +231,12 @@ def main():
     ap.add_argument("--lemma", default=None)
     ap.add_argument("--score", default=None, help="0-100 score column for child-labelled tokens")
     ap.add_argument("--bands", default="20,50,80", help="lower edges of the score bands above 0")
+    ap.add_argument("--joins", default=None, help="token_joins.csv: runs of tokens counted as one lemma")
+    ap.add_argument("--utterance", default=None, help="utterance id column; a join stays within it")
     a = ap.parse_args()
-    manifest = export(a.tokens, a.out, load_lexicon(a.lexicon), load_forms(a.forms),
+    lexicon = load_lexicon(a.lexicon)
+    manifest = export(a.tokens, a.out, lexicon, load_forms(a.forms),
+                      joins=load_joins(a.joins, lexicon) if a.joins else None, utterance=a.utterance,
                       child=a.child, age_days=a.age_days, speaker=a.speaker,
                       target=a.target_child_value, adults=tuple(a.adult_values.split(",")),
                       word=a.word, lemma=a.lemma, score=a.score,

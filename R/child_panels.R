@@ -178,6 +178,8 @@ lemma_order <- function(sd, st) {
 #'   `i` truly knows at `age`
 lemma_data_of <- function(res, bv_dir) {
   lexm <- prep_lexicon(utils::read.csv("data/lexicon.csv"), utils::read.csv("data/on_form_delta.csv"))
+  merges <- if (!is.null(res$merges_file) && nzchar(res$merges_file)) utils::read.csv(res$merges_file) else NULL
+  if (!is.null(merges)) lexm <- merge_lexicon(lexm, merges)
   prior <- c(rho0_mean = 0, rho0_sd = 1, rho1_mean = 0, rho1_sd = 1)   # unused
   n_off <- if (res$dims$W < sum(!lexm$on_form)) res$dims$W else NULL
   n_on <- if (res$dims$J < sum(lexm$on_form)) res$dims$J else NULL
@@ -203,7 +205,7 @@ lemma_data_of <- function(res, bv_dir) {
     bv <- load_babyview(bv_dir, lexm,
                         utils::read.csv("data/childes_form_stem.csv", na.strings = NULL),
                         utils::read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL),
-                        child_n = if (is.null(res$child_n)) "n" else res$child_n)
+                        child_n = if (is.null(res$child_n)) "n" else res$child_n, merges = merges)
     if (!is.null(res$kids_file) && nzchar(res$kids_file)) {
       bv <- subset_children(bv, readLines(res$kids_file))
     }

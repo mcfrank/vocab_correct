@@ -1,0 +1,42 @@
+lemma,into,note
+mama,mommy,asterisk item: one checklist word
+mom,mommy,asterisk item: one checklist word
+mother,mommy,asterisk item: one checklist word
+mummy,mommy,asterisk item: one checklist word
+momma,mommy,asterisk item: one checklist word
+mum,mommy,variant of the asterisk item
+dada,daddy,asterisk item: one checklist word
+dad,daddy,asterisk item: one checklist word
+father,daddy,asterisk item: one checklist word
+papa,daddy,asterisk item: one checklist word
+grandmother,grandma,asterisk item: one checklist word
+granny,grandma,asterisk item: one checklist word
+nana,grandma,asterisk item: one checklist word
+grandfather,grandpa,asterisk item: one checklist word
+baabaa,baa,item 'baa baa' mapped to both
+choochoo,choo,item 'choo choo' mapped to both
+quackquack,quack,item 'quack quack' mapped to both
+woofwoof,woof,item 'woof woof' mapped to both
+yumyum,yum,item 'yum yum' mapped to both
+booboo,owie,item 'owie/boo boo'
+shush,shh,item 'shh/shush/hush'
+hush,shh,item 'shh/shush/hush'
+kleenex,tissue,item 'tissue/kleenex'
+phone,telephone,item 'telephone/cellphone*'; off-form variant
+television,tv,off-form variant of the item 'TV'
+fridge,refrigerator,off-form variant
+bike,bicycle,off-form variant
+doggie,dog,baby-talk form of a checklist word
+doggy,dog,baby-talk form of a checklist word
+ducky,duck,baby-talk form of a checklist word
+duckie,duck,baby-talk form of a checklist word
+horsie,horse,baby-talk form of a checklist word
+piggy,pig,baby-talk form of a checklist word
+birdie,bird,baby-talk form of a checklist word
+blankie,blanket,baby-talk form of a checklist word
+froggy,frog,baby-talk form of a checklist word
+fishy,fish,baby-talk form of a checklist word
+teddy,teddybear,short form of the item 'teddybear'
+yeah,yes,JUDGMENT: a parent would probably tick 'yes' for 'yeah'
+yep,yes,JUDGMENT: as for 'yeah'
+nope,no,JUDGMENT: a parent would probably tick 'no' for 'nope'

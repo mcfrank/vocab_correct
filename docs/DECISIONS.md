@@ -1464,6 +1464,42 @@ rebuild without `--estimate-birth` and refit.
       a mapping of the pieces.
     - Off-form lemmas heard most: interjections (yeah, okay, oh, uh, wow, whoa,
       hey, yay, mm), number words, and know, come, right, ready, again.
+  - **Matching fixes (Mike, 2026-12-11: "let's start with the matching")**. Two
+    faults, two mechanisms, both off by default so earlier fits rebuild unchanged.
+    - *One checklist word counted as several lemmas, or its variant counted
+      off-form.* `data-raw/lemma_merges.csv` (41 rows) folds variants into one
+      lemma: the asterisk items (mommy, daddy, grandma, grandpa families), items
+      mapped to two lemmas (baa/baabaa, choo/choochoo, ...), off-form variants of
+      checklist words (phone, bike, fridge, television, doggie, ducky, teddy, ...).
+      `merge_lexicon()`, `load_babyview(merges = )`, switched on with
+      `LEMMA_MERGES=data-raw/lemma_merges.csv` in scripts 10, 20, 21; a fit records
+      the file and `lemma_data_of()` reuses it. On-form lemmas 657 -> 635, off-form
+      5,080 -> 5,061.
+      - Three rows are a judgment for Mike to check: yeah and yep -> yes, nope ->
+        no (would a parent tick "yes" for "yeah"?). They matter: 17,719 accepted
+        off-form tokens move to a checklist lemma (11.5% of all accepted off-form
+        tokens) and 15,566 of them are "yeah". After the merge "yes" is heard in
+        75 to 90% of administrations at 16 months and under and ticked in 5 to
+        30%, so either parents do not count "yeah" as "yes" or those tokens are
+        not the child's.
+      - Effect on the counts (homes with no known other child): ticked-not-heard
+        lemmas per administration fall by 3 to 17 (for example 67 -> 55 at 17 to
+        21 months, 197 -> 180 at 27 and up). The model-free table moves within its
+        noise (`results/rate_mixing_bands_v4_acc_merged.csv`).
+    - *Checklist items the transcripts write as two words.*
+      `data-raw/token_joins.csv` (33 rows) and `--joins` in
+      `scripts/export_babyview_counts.py`: a run of consecutive tokens of one
+      speaker that spells an item counts as one token of its lemma ("uh oh",
+      "ice cream", "night night", "belly button", "let me" -> lemme, "have to" ->
+      hafta, ...), hyphen tokens skipped, longest run wins; three single forms
+      keep their own lemma (glasses, scissors, pants). A joined child token takes
+      the lowest checker score of its pieces. The manifest counts joins per lemma,
+      which also checks that rows are in transcript order. Tested
+      (`tests/test_export.py`). **Not yet run**: needs the export rerun on ccn2
+      (not reachable from the laptop on 2026-12-11), then a refit with
+      `LEMMA_MERGES` on Sherlock (connection dropped).
+    - Per-child version of the ticked/heard counts:
+      `figs/children/cdi_vs_transcripts_children_merged.png` (script 21).
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
