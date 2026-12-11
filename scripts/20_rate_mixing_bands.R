@@ -136,3 +136,33 @@ cat("\nChild-labelled tokens per 100 other-speaker tokens, by frequency of the l
 print(det[det$home %in% c("one child", "all"), ], row.names = FALSE)
 write.csv(det, sub("\\.csv$", "_rates.csv", out), row.names = FALSE)
 cat("wrote", out, "and", sub("\\.csv$", "_rates.csv", out), "\n")
+
+# Figure (pooled, single-child homes when the flag exists, else all): both model-free
+# estimates against the score, with a fitted table and the outside checks if given.
+#   LEMMA_TABLE=results/lemma_table_<run>.csv adds the model's table
+suppressPackageStartupMessages(library(ggplot2))
+g <- if ("one child" %in% res$home) "one child" else "all"
+pd <- res[res$home == g, ]
+long <- rbind(data.frame(x = pd$mean_ticked, y = pd$off_form, lo = pd$lo, hi = pd$hi, src = "Model-free, baseline: unticked words"),
+              data.frame(x = pd$mean_ticked, y = pd$off_form_infant, lo = pd$lo_infant, hi = pd$hi_infant,
+                         src = "Model-free, baseline: infant months"))
+checks <- data.frame(x = c(50, 300, 50, 300, 630), y = c(11, 164, 6, 186, 1216),
+                     src = rep(c("Speechome child", "Mayor & Plunkett"), c(2, 3)))
+fig <- ggplot(long, aes(x, y, colour = src)) +
+  geom_linerange(aes(ymin = lo, ymax = hi), alpha = 0.5) + geom_line() + geom_point(size = 2) +
+  geom_point(data = checks, aes(shape = src), colour = "black", size = 2.8, stroke = 1) +
+  scale_colour_manual(values = c("Model-free, baseline: unticked words" = "#0072B2",
+                                 "Model-free, baseline: infant months" = "#D55E00", "Model table" = "black"), name = NULL) +
+  scale_shape_manual(values = c("Speechome child" = 4, "Mayor & Plunkett" = 2), name = "Outside checks") +
+  labs(title = sprintf("Off-form lemmas by checklist score, %s", if (g == "all") "all children" else "single-child homes"),
+       subtitle = "Rate mixing around each CDI, pooled by score band; bars are 90% intervals over children",
+       x = "On-form lemmas ticked (band mean)", y = "Off-form lemmas",
+       caption = "Drafted with Claude Fable 5.2; not yet reviewed by a human.") +
+  theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank())
+if (nzchar(Sys.getenv("LEMMA_TABLE"))) {
+  tb <- read.csv(Sys.getenv("LEMMA_TABLE"))
+  fig <- fig + geom_line(data = data.frame(x = tb$on_form_lemmas, y = tb$off, src = "Model table"), linewidth = 0.8)
+}
+png_out <- sub("\\.csv$", ".png", sub("^results/", "figs/", out))
+ggsave(png_out, fig, width = 8.5, height = 5.5, dpi = 130)
+cat("wrote", png_out, "\n")
