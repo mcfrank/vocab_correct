@@ -1297,6 +1297,13 @@ rebuild without `--estimate-birth` and refit.
       validation of the checker at 18 months and over would pin it.
     - `tb14_v4_all` (all child-labelled tokens, 34 children) did not converge: 471
       divergences, R-hat 1.77. Not used.
+  - **Single-child homes with the false rate held flat across age** (Mike,
+    2026-12-10: "Yes, refit flat"). New setting `LEMMA_F1_PRIOR` (default the old
+    normal(0.3, 0.5)); "0,0.02" makes the false rate per other-speaker token the same
+    at every age, so the infant months set its level and nearly every later token in
+    these homes is the child's. Run `tb19_v4_acc_single_flat` (55487987; code copy
+    `~/vocab-correct-tb19`, d4cb4d8), to set beside `tb18_v4_acc_single`. This is one
+    end of a range, not a belief: misattribution may well rise once a child talks.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
