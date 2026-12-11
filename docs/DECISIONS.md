@@ -1228,6 +1228,18 @@ rebuild without `--estimate-birth` and refit.
       (`tb17_graded_sim`, 55420203, 55420204; simulated with one false multiplier
       for all months); real data, v4 accepted tokens (`tb17_v4_acc_graded`,
       55420205), to set beside `tb14_v4_acc`.
+    - First graded simulation (data set 1, 12.6 h; `results/recovery_lemma_tb17_graded_sim.csv`):
+      no divergences, R-hat at most 1.03, but the off-form table runs high in the
+      middle. Truth 1 / 15 / 56 / 199 off-form lemmas at 50 / 300 / 500 / 630;
+      estimate 7 (0-28) / 54 (16-105) / 128 (61-189) / 262 (187-333), so the
+      interval misses the truth at 300 to 600 (it covers at 50 to 200 and at 630).
+      The standard layout on the same parameters gave 17 (5-43) at 300 and covered
+      everywhere. Error rates and the false stream are recovered (`e1` 0.051,
+      `f0` -1.86 against -1.90, `f1` 0.26 against 0.3); the real-token rate is low
+      (`r0` -2.17 against -1.90) and the spreads are barely pinned (`tau_off`
+      0.2-3.5, `s_off` 0.6-2.7). One data set; the second was preempted and is
+      still running. As it stands, dropping the infant anchor costs accuracy in the
+      part of the table that matters most.
   - **The false tokens that survive the checker are mostly other children**
     (2026-12-10). The verb-analysis session reported that at 12 months and under
     accepted verb tokens per recorded hour are 0.8 in single-child homes and 15.3 in
