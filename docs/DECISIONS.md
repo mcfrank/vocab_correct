@@ -1689,6 +1689,18 @@ rebuild without `--estimate-birth` and refit.
       lowest-scoring single-child-home children, hand-check off-form lemmas with
       exactly one or two accepted tokens (about 50 per child) for whether the child
       said the word.
+  - **Hand-check of the rare tail requested (Mike approved, 2026-12-11).**
+    `scripts/25_handcheck_sample.R` draws, for the three lowest- and three
+    highest-scoring single-child-home children at their last CDI (2,000+ accepted
+    tokens; mean ticked 207 and 578), lemmas with exactly one or two accepted
+    tokens from 12 months to that CDI: 50 off-form, up to 20 ticked and up to 20
+    unticked checklist lemmas per child. 507 lemmas, 661 tokens (300 off-form, 118
+    ticked, 89 unticked). The sample has child ids and stays in the git-ignored
+    export folder. Sent to the transcripts session, which decides how it is checked
+    under its own data rules. Asked back, aggregates only: per token, whether the
+    target child said the word, said something else, another speaker said it, or
+    unclear, by score group x lemma group x one or two tokens. Ticked lemmas are the
+    benchmark. Supersedes the open request for precision by age and home type.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
