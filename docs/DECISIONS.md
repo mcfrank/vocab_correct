@@ -1749,6 +1749,13 @@ rebuild without `--estimate-birth` and refit.
     - Next: recovery on the larger bed (500 off-form lemmas, so about 3 number words
       and 13 interjections: those two coefficients will be loose there), then, only
       when Mike says so, the real data on export v6 with merges.
+    - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
+      `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
+      `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo
+      -0.35, final 0, ratio -1.6, number -4.5, interjection -0.5). Smoke test
+      55568826 (30 + 20 iterations, 36 min): compiled and sampled without errors;
+      not converged (R-hat to 2.1), so not a result. Data sets 1 and 2
+      (`tb20_pred_sim`, 55568827, 55568828) start after it.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
