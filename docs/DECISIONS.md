@@ -1328,6 +1328,42 @@ rebuild without `--estimate-birth` and refit.
     these homes is the child's. Run `tb19_v4_acc_single_flat` (55487987; code copy
     `~/vocab-correct-tb19`, d4cb4d8), to set beside `tb18_v4_acc_single`. This is one
     end of a range, not a belief: misattribution may well rise once a child talks.
+    - Result (5.3 h, no divergences, R-hat at most 1.06 on `sigma_psi`, least ESS
+      54; `results/lemma_table_tb19_v4_acc_single_flat.csv`,
+      `results/holdout_months_tb19_v4_acc_single_flat.csv`). **The data overrode
+      the prior**: `f1` 0.34 (0.31-0.38) against normal(0, 0.02), about 17 prior
+      SDs out, so this is a flatter fit, not a flat one (the free fit had 1.40).
+      Off-form lemmas 152 (126-181) at 50, 801 (739-868) at 300, 2,722 at 630,
+      against 66 / 437 / 1,962 free: fewer tokens called false means more words
+      known, at the low end too (`s_off` 1.39 against 0.91). It also describes the
+      tokens badly: it expects 2 to 10 times the tokens seen before 20 months and
+      about half of those seen from 27 months. Rejected as a description.
+  - **Tokens of words the parent did not tick, without the model** (2026-12-11;
+    `results/unticked_token_rates_v4_acc.csv`,
+    `results/unticked_token_rates_by_class_v4_acc_single.csv`). For each transcript
+    month, on-form lemmas split by the parent's answer on the next CDI at or after
+    the month (median gap 1 month); accepted child-labelled tokens per 100
+    other-speaker tokens of the same lemmas. Single-child homes, unticked: 0.17
+    (11 months and under), 0.74 (12-16), 1.26 (17-19), 3.05 (20-22), 4.75 (23-26),
+    6.90 (27+). Ticked: 3.2, 8.4, 9.0, 15.5, 15.9, 21.7. Multi-child homes,
+    unticked: 3.5, 3.1, 3.5, 4.0, 5.0, 6.0 (nearly flat, as sibling speech would
+    be).
+    - The rise in single-child homes from infancy to 23-26 months is 1.29 log
+      units per six months, which is the free fit's `f1` (1.40). So that slope is
+      in the counts, not a product of the model's shape. An earlier entry called
+      the free single-child fit's false stream not believable; that holds only for
+      its extrapolation past the fitted months.
+    - Not only function words: at 20 months and up the unticked rate is 6.5 for
+      nouns, 5.5 for predicates, 3.8 for function words (which carry two thirds of
+      the unticked tokens), against 24, 18 and 13 ticked. By type, 1.7% of unticked
+      noun lemmas have 2+ tokens in a month against 14.9% of ticked ones.
+    - A 5% one-off miss rate accounts for roughly 1.2 of the 6.5 for nouns. The rest
+      is one of: words the child says and the parent does not report (misses far
+      above 5%, or repetition of an adult's word that a parent does not count),
+      or other people's speech attributed to the child at a rate that grows as the
+      child talks. The counts cannot tell these apart; the checker's human
+      validation by age could. The table falls if they are false (66 at 50) and
+      rises if they are the child's (152 or more).
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
