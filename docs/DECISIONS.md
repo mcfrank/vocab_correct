@@ -1240,6 +1240,18 @@ rebuild without `--estimate-birth` and refit.
       0.2-3.5, `s_off` 0.6-2.7). One data set; the second was preempted and is
       still running. As it stands, dropping the infant anchor costs accuracy in the
       part of the table that matters most.
+    - Graded fit of the real data (`tb17_v4_acc_graded`, 34 children, 14.5 h, no
+      divergences, R-hat at most 1.05; `results/lemma_table_tb17_v4_acc_graded.csv`,
+      `results/holdout_months_tb17_v4_acc_graded.csv`): off-form lemmas 215
+      (191-241) at 50, 669 (620-722) at 300, 1,808 (1,658-1,961) at 630, against
+      150 / 602 / 1,908 with the infant anchor. The low end goes up, not down.
+      `tau_off` 4.5, `s_off` 2.15, `f1` 0.83, `e1` 0.072. It reads part of the
+      infant tokens as real: at 9 to 11 months it expects 686 real off-form tokens
+      of 2,461 seen and 425 known off-form lemmas over 21 children's months. With
+      the sibling finding below, those are mostly other children's speech, so the
+      graded layout turns sibling tokens into infant vocabulary. Not a candidate
+      for the table on these data; it may be worth another look on single-child
+      homes only.
   - **The false tokens that survive the checker are mostly other children**
     (2026-12-10). The verb-analysis session reported that at 12 months and under
     accepted verb tokens per recorded hour are 0.8 in single-child homes and 15.3 in
