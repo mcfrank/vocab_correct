@@ -1467,25 +1467,18 @@ rebuild without `--estimate-birth` and refit.
   - **Matching fixes (Mike, 2026-12-11: "let's start with the matching")**. Two
     faults, two mechanisms, both off by default so earlier fits rebuild unchanged.
     - *One checklist word counted as several lemmas, or its variant counted
-      off-form.* `data-raw/lemma_merges.csv` (41 rows) folds variants into one
+      off-form.* `data-raw/lemma_merges.csv` (38 rows) folds variants into one
       lemma: the asterisk items (mommy, daddy, grandma, grandpa families), items
       mapped to two lemmas (baa/baabaa, choo/choochoo, ...), off-form variants of
       checklist words (phone, bike, fridge, television, doggie, ducky, teddy, ...).
       `merge_lexicon()`, `load_babyview(merges = )`, switched on with
       `LEMMA_MERGES=data-raw/lemma_merges.csv` in scripts 10, 20, 21; a fit records
       the file and `lemma_data_of()` reuses it. On-form lemmas 657 -> 635, off-form
-      5,080 -> 5,061.
-      - Three rows are a judgment for Mike to check: yeah and yep -> yes, nope ->
-        no (would a parent tick "yes" for "yeah"?). They matter: 17,719 accepted
-        off-form tokens move to a checklist lemma (11.5% of all accepted off-form
-        tokens) and 15,566 of them are "yeah". After the merge "yes" is heard in
-        75 to 90% of administrations at 16 months and under and ticked in 5 to
-        30%, so either parents do not count "yeah" as "yes" or those tokens are
-        not the child's.
-      - Effect on the counts (homes with no known other child): ticked-not-heard
-        lemmas per administration fall by 3 to 17 (for example 67 -> 55 at 17 to
-        21 months, 197 -> 180 at 27 and up). The model-free table moves within its
-        noise (`results/rate_mixing_bands_v4_acc_merged.csv`).
+      5,080 -> 5,064. The merges move 1,340 accepted off-form tokens to a checklist
+      lemma (0.9% of accepted off-form tokens).
+      - **yeah, yep and nope stay separate from yes and no (Mike, 2026-12-11:
+        "let's keep yeah separate")**. They were the bulk of a first draft of the
+        table (15,566 accepted tokens of "yeah"). They remain off-form lemmas.
     - *Checklist items the transcripts write as two words.*
       `data-raw/token_joins.csv` (33 rows) and `--joins` in
       `scripts/export_babyview_counts.py`: a run of consecutive tokens of one
@@ -1493,11 +1486,35 @@ rebuild without `--estimate-birth` and refit.
       "ice cream", "night night", "belly button", "let me" -> lemme, "have to" ->
       hafta, ...), hyphen tokens skipped, longest run wins; three single forms
       keep their own lemma (glasses, scissors, pants). A joined child token takes
-      the lowest checker score of its pieces. The manifest counts joins per lemma,
-      which also checks that rows are in transcript order. Tested
-      (`tests/test_export.py`). **Not yet run**: needs the export rerun on ccn2
-      (not reachable from the laptop on 2026-12-11), then a refit with
-      `LEMMA_MERGES` on Sherlock (connection dropped).
+      the lowest checker score of its pieces. Tested (`tests/test_export.py`).
+    - **Export v6** = the v4 token table exported again with the joins (ccn2,
+      `/data2/mcfrank/vocab_correct/v6`, `run_v6.sh`; counts in
+      `data/babyview_v6/`, git-ignored). Same 11,616,033 token rows as v4; 42,566
+      tokens made by joins (hafta 14,566, lemme 9,592, icecream 2,478, pants 2,390,
+      yumyum 2,146, choochoo 1,777, quackquack 1,634, uhoh 1,517, ...). Of the 17
+      checklist lemmas with no token in v4, 16 now have tokens from both sides
+      (accepted child tokens: hafta 452 from 24 children, icecream 433, lemme 338,
+      choochoo 264, yumyum 241, quackquack 132, glasses 128, uhoh 120, ...);
+      cockadoodledoo still has none (the transcripts must spell it another way).
+      - Judgment to check: "have to" and "let me" now count as hafta and lemme and
+        no longer as have / to / let (accepted child tokens: have 4,772 -> 4,201,
+        to 11,407 -> 10,800, let 1,884 -> 1,454). The form lists them as one item,
+        but a parent may tick "have" for "I have to".
+      - Mistake, repaired: the re-export was first launched in the existing `v5`
+        folder on ccn2 (the imitation-proxy build). No token table or count folder
+        there was touched; its run script and export script were restored and a
+        note left in the folder; its `DONE` and `run.log` were overwritten and are
+        lost. The local `data/babyview_v5/` was rebuilt from the saved copies.
+    - Effect on the model-free summaries (v6 with merges against v4 without; homes
+      with no known other child): ticked-not-heard lemmas per administration fall
+      by 4 to 19 (17 to 21 months, less recorded: 67 -> 55; 27 and up: 197 -> 178
+      and 163 -> 145); off-form lemmas heard barely move. The model-free table
+      moves within its noise, partly because merged families lower the scores and
+      shift administrations between bands (`results/rate_mixing_bands_v6_acc_merged.csv`;
+      one child, unticked baseline: 13, 17, 98, 119, 76; infant baseline: 110, 585,
+      662, 1,036, 1,487). So the matching fault was real but small, and it is not
+      what inflates the low end. **No model refit on v6 yet** (Mike, 2026-12-11:
+      think about the difficulty distribution first).
     - Per-child version of the ticked/heard counts:
       `figs/children/cdi_vs_transcripts_children_merged.png` (script 21).
 
