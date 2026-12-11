@@ -1364,6 +1364,37 @@ rebuild without `--estimate-birth` and refit.
       child talks. The counts cannot tell these apart; the checker's human
       validation by age could. The table falls if they are false (66 at 50) and
       rises if they are the child's (152 or more).
+  - **Stock-take of the low end (2026-12-11), with per-child curves**
+    (`scripts/19_child_curves.R`; figures of real children in `figs/children/`,
+    git-ignored).
+    - Transcripts against the checklist, without the model: at administrations with
+      50 or fewer lemmas ticked, the number of off-form lemmas with 2+ accepted
+      tokens so far is 9.5 at the median in single-child homes (28 administrations,
+      10 children; quartiles 4 and 19), 43 in multi-child homes (33, 12 children),
+      7.5 where the home is not known (20, 9 children). At 51-150 ticked: 48, 115,
+      59. At 151-400: 152, 168, 176. Over 400: 273 and 223. These counts are neither
+      a floor nor a ceiling (recordings sample the child's speech; some tokens are
+      false), but in single-child homes they sit well under the table at every
+      score.
+    - What the single-child table's 66 at a score of 50 is made of: with every lemma
+      at its median difficulty the count is 19 (201 at 300, 1,520 at 630); with the
+      lemma deviations at their prior it is 62. Posterior medians of the deviations
+      have SD 0.36 against a prior of 1, so most lemmas are barely informed and the
+      table is close to the prior version. About 45 of the 66 are therefore the
+      lower tail of a normal distribution of difficulty (`tau_off` 3.4) spread over
+      3,041 nouns and 1,526 predicates, not lemmas the data pick out. In the
+      34-child fit the same split is 93 of 150.
+    - The lemmas the single-child fit does pick out at a score of 50 are plausible:
+      interjections (oh, yeah, okay, wow, whoa), number words, and variants of
+      checklist words (doggie, phone, yummy). Some of these an outside count may not
+      treat as extra words.
+    - Not yet tested: a difficulty distribution with a heavier tail or two groups,
+      so that a few very easy off-form lemmas do not set the spread for all 5,080.
+      The informed prior on `tau_off` did not hold (2.9 against 1.55), which is what
+      a few outlying easy lemmas under a normal would do.
+    - The middle of the table has no support from outside either: 437 (single) to
+      602 (all) at 300, against 164 (Speechome), 186 (Mayor & Plunkett) and this
+      project's own rate-mixing first look, 170 (73-408) at a mean score of 297.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
