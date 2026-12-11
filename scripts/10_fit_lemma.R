@@ -36,6 +36,8 @@
 # LEMMA_MIN_AGE=0 LEMMA_NULL_MAX_AGE=-1: every month is in the window, a child may know
 # a lemma at any age, and nothing is declared false in advance. In a simulation the same
 # two values shape the simulated data (one false-token multiplier for the whole window).
+# LEMMA_F1_PRIOR ("0.3,0.5") is the prior of f1, the change of the log false-token rate per 6
+# months of age; "0,0.02" holds the rate flat across age.
 # LEMMA_KIDS (real data): a file with one child id per line; only those children are fitted.
 # LEMMA_CHILD_N (real data; default "n") names the columns of child_lemma_counts.csv summed
 # into the child-labelled counts: "n_s50,n_s80" is the tokens a checker accepted.
@@ -128,6 +130,8 @@ stopifnot(model %in% c("vocab_lemma", "vocab_lemma_pois", "vocab_lemma_exact", "
 prior_of <- function(name, default) as.numeric(strsplit(Sys.getenv(name, default), ",")[[1]])
 st$g_prior <- prior_of("LEMMA_G_PRIOR", "3.7,1")
 st$tau_prior <- prior_of("LEMMA_TAU_PRIOR", "0,1.5")
+st$f1_prior <- prior_of("LEMMA_F1_PRIOR", "0.3,0.5")
+cat("f1 prior:", st$f1_prior, "\n")
 cat("rating used:", !is.null(ratings), " g prior:", st$g_prior, " tau prior:", st$tau_prior, "\n")
 st$m_prior <- as.numeric(strsplit(Sys.getenv("LEMMA_M_PRIOR", "-1.5,1.5"), ",")[[1]])   # vocab_lemma_miss only
 st$fix_s <- as.integer(Sys.getenv("LEMMA_FIX_S", "0"))   # not read by vocab_lemma
@@ -150,7 +154,7 @@ if (nzchar(reuse)) {
                       model = model)
 }
 res <- c(summarise_lemma(fit), list(
-  tag = tag, kids_file = Sys.getenv("LEMMA_KIDS"), min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), g_prior = st$g_prior, tau_prior = st$tau_prior,
+  tag = tag, kids_file = Sys.getenv("LEMMA_KIDS"), min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), g_prior = st$g_prior, tau_prior = st$tau_prior, f1_prior = st$f1_prior,
   reused_chains = reuse, child_n = child_n, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,

@@ -144,7 +144,7 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
   init <- list(
     xi = -3 + j(st$I), kappa = 11 + j(st$I), a_off = 4 + j(st$C),
     beta_off = 0.5 + abs(j(st$C)), tau_off = 1, z_off = j(st$W), s_off = 1,
-    f0 = -2 + j(1), f1 = 0.3, u = j(st$I), h_raw = j(2 * st$C - 1),
+    f0 = -2 + j(1), f1 = if (is.null(st$f1_prior)) 0.3 else st$f1_prior[1], u = j(st$I), h_raw = j(2 * st$C - 1),
     sigma_psi = 0.5, psi_raw_on = j(st$J), psi_raw_off = j(st$W),
     r0 = -2 + j(1), r1 = 0, v = j(st$I), c_raw = j(st$C - 1), b = 1,
     alpha_f = 1, alpha_r = 1, e0 = 0.02, e1 = 0.05)

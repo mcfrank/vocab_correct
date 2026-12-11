@@ -204,6 +204,8 @@ test_that("the word-level data split every off-form pair into zero or positive c
   sl$fix_f <- 1L
   expect_null(lemma_init(sl, "vocab_lemma_conv")()$cv_f)
   expect_gt(lemma_init(sl, "vocab_lemma_conv")()$g_aoa, 0)
+  expect_equal(lemma_init(sl, "vocab_lemma_conv")()$f1, 0.3)
+  expect_equal(lemma_init(c(sl, list(f1_prior = c(0, 0.02))), "vocab_lemma_conv")()$f1, 0)
   expect_null(lemma_init(sl, "vocab_lemma_pois")()$g_aoa)
   im <- lemma_init(sl, "vocab_lemma_miss")()
   expect_equal(c(length(im$mu_m), length(im$eta_m), im$cv_r), c(sl$C, sl$I, 1))

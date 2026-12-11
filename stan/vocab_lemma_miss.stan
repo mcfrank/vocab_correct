@@ -130,6 +130,8 @@ data {
                                          //   age of acquisition (all 0: not used)
   vector[2] g_prior;                     // normal prior (mean, sd) of its slope g_aoa
   vector[2] tau_prior;                   // normal prior (mean, sd) of tau_off
+  vector[2] f1_prior;                    // normal prior (mean, sd) of f1, the change of the
+                                         //   log false-token rate per 6 months of age
 }
 
 transformed data {
@@ -341,7 +343,7 @@ model {
   z_off ~ std_normal();
   s_par ~ lognormal(0, 0.5);
   f0 ~ normal(-2, 1);
-  f1 ~ normal(0.3, 0.5);
+  f1 ~ normal(f1_prior[1], f1_prior[2]);
   u ~ normal(0, 0.5);
   h_raw ~ normal(0, 0.5);
   sigma_psi ~ normal(0, 1);
