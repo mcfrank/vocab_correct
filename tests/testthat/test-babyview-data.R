@@ -47,6 +47,10 @@ test_that("admin_pair_table windows tokens and exposure around each CDI", {
   expect_equal(second$group, c("on-form, parent: yes", "on-form, parent: no", "off-form"))
   expect_equal(unique(first$score), 0); expect_equal(unique(second$score), 1)
   expect_equal(nrow(admin_pair_table(bv, lexm, other[0, ])), NULL)   # no exposure: nothing
+  far <- admin_pair_table(bv, lexm, other, since = 12)        # everything from month 12 on
+  expect_equal(far$K[far$age == 18], c(11, 0, 0))             # months 12 to 19
+  expect_equal(far$K[far$age == 24], c(11, 0, 1))             # months 12 to 25
+  expect_equal(far$A[far$age == 24], c(450, 0, 300))          # 750 tokens x shares
 })
 
 test_that("load_babyview sums the chosen child-count columns and drops empty rows", {

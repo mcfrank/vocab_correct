@@ -138,12 +138,14 @@ pair_table <- function(bv, lexm, min_age = 17, max_gap = 1) {
 #' @param lexm output of `prep_lexicon()`
 #' @param other data frame child_id, age_month, n_tokens: other speakers' tokens by month
 #' @param half_window months either side of the administration
+#' @param since NULL, or a month: the window then runs from that month to `half_window`
+#'   months after the CDI (everything recorded so far) instead of being centred on it
 #' @return data frame: child, age, score (on-form lemmas ticked), lemma, group (as in
 #'   `pair_table()`; on-form lemmas the form did not ask about are dropped), A_all (other
 #'   speakers' tokens of the lemma over all the child's recordings), A (expected in the
 #'   window), K (child-labelled tokens in the window). Administrations with no
 #'   other-speaker tokens in the window are left out.
-admin_pair_table <- function(bv, lexm, other, half_window = 1) {
+admin_pair_table <- function(bv, lexm, other, half_window = 1, since = NULL) {
   rows <- list()
   for (id in sort(unique(bv$cdi$child_id))) {
     ac <- bv$adult_counts[bv$adult_counts$child_id == id, ]
@@ -151,7 +153,7 @@ admin_pair_table <- function(bv, lexm, other, half_window = 1) {
     A_all[is.na(A_all)] <- 0
     cdi <- bv$cdi[bv$cdi$child_id == id, ]
     for (a in sort(unique(cdi$age_month))) {
-      win <- (a - half_window):(a + half_window)
+      win <- (if (is.null(since)) a - half_window else since):(a + half_window)
       N <- sum(other$n_tokens[other$child_id == id & other$age_month %in% win])
       if (N == 0 || sum(A_all) == 0) next
       cc <- bv$child_counts[bv$child_counts$child_id == id & bv$child_counts$age_month %in% win, ]

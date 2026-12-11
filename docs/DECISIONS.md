@@ -1626,6 +1626,69 @@ rebuild without `--estimate-birth` and refit.
       tested: the checklist is at ceiling, so ability above about 590 ticked is
       barely constrained (model ability at 550 / 600 / 630: 2.5 / 3.5 / 4.5) and
       rare words give no tokens to restrain it.
+  - **Checklist-calibrated richness, built out (2026-12-11): it does not settle the
+    top; the answer is set by the share of accepted tokens that are false.**
+    `R/richness.R` (`chao1()`, `split_half()`, `calibrated_richness()`, tested),
+    `scripts/24_richness_table.R`, `results/richness_bands_v6_acc.csv`,
+    `admin_pair_table(since = )` for tokens-so-far. Off-form Chao1 on tokens from 12
+    months to the CDI month, times ticked / Chao1 of the ticked lemmas. False tokens
+    are handled by taking the expected numbers of lemmas seen, seen once and seen
+    twice off the observed ones before Chao1. Administrations with 2,000+ accepted
+    tokens and 20+ ticked; rows need 3+ children; export v6 with merges.
+    - Single-child homes, by band (mean ticked 109 / 227 / 379 / 498 / 578; children
+      4 / 5 / 6 / 3 / 3). Off-form lemmas:
+
+      | assumption about false tokens | 109 | 227 | 379 | 498 | 578 |
+      |---|---|---|---|---|---|
+      | every accepted token real | 424 | 633 | 742 | 1,010 | 1,130 |
+      | infant-month rate (3-9% of tokens) | 253 | 363 | 533 | 740 | 886 |
+      | 13% of tokens false | 122 | 239 | 267 | 352 | 406 |
+      | 29% of tokens false | 17 | 46 | 51 | 65 | 83 |
+      | counted, 2+ tokens so far | 135 | 135 | 214 | 395 | 432 |
+      | model table (`tb18_v4_acc_single`) | 150 | 320 | 595 | 925 | 1,370 |
+
+      90% intervals over children are about +-25% (in the csv). 13% and 29% are the
+      ends of the first human check of accepted tokens at 18+ months (precision 0.71
+      to 0.87), spread over lemmas like other speakers' tokens. That spread is what
+      the infant months show: 0.18 / 0.22 / 0.19 false tokens per 100 other-speaker
+      tokens for rare / middle / common lemmas.
+    - Why it is so sensitive: misattributed speech lands mostly as single tokens on
+      rare lemmas, and the singletons are what Chao1 extrapolates from. A long tail of
+      real rare words and a sprinkle of other people's speech look the same in the
+      counts. The model reads the same tail through its difficulty prior.
+    - Other versions: split-half capture-recapture, every token real: 336 / 447 / 612
+      / 873 / 972. Calibrating within three frequency bands (rare ticked lemmas stand
+      in for rare off-form ones) raises every-token-real to 480 / 1,216 / 1,000 /
+      1,305 / 1,379; noisy below 300 ticked. False tokens at the rate of unticked
+      checklist lemmas remove everything (rare unticked checklist lemmas get at
+      least as many child-labelled tokens per other-speaker token as rare off-form
+      lemmas): not a usable baseline. In homes with other children the infant rate
+      also removes everything (sibling speech), so the method is for single-child
+      homes only.
+    - Checklist lemmas with 2+ accepted tokens so far, same bands: 180 / 199 / 287 /
+      381 / 398, of which ticked 73 / 125 / 220 / 338 / 385. At 109 ticked the
+      transcripts credit 107 checklist lemmas the parent did not tick. In the 0-50
+      band (9 children, none from single-child homes; mean ticked 31): 175 checklist
+      lemmas with 2+ tokens (20 ticked) and 130 off-form. So there is a layer of
+      100 to 200 lemma types with 2+ accepted tokens at every score that is not the
+      child's vocabulary as the parent reports it.
+    - **Correction to the entry above.** Its calibration divided by Chao1 of all
+      checklist lemmas, ticked or not, which takes every lemma found on an unticked
+      word as false and scales off-form by the same share. The agreement with the
+      model up to 500 ticked holds under that assumption only. With every token
+      real, per-child richness over the fit's off-form total is 1.8 to 3.4 (3
+      children, 300 or fewer ticked), 0.9 to 1.3 (3 children, 301-550), 0.5 to 0.9
+      (3 children, 551+).
+    - Reading: token-based estimates rise about 3 times from 109 to 578 ticked; the
+      model rises 9 times and the outside checks more. The model is below
+      every-token-real at the bottom and above it at the top, so at the top it
+      credits more than the most generous reading of the tokens (Chao1 is a lower
+      bound, so this is suggestive, not proof). No token-based estimate can pin the
+      table until the false share is known by age and by how often the lemma was
+      caught. The decisive measurement is small: for the three highest- and three
+      lowest-scoring single-child-home children, hand-check off-form lemmas with
+      exactly one or two accepted tokens (about 50 per child) for whether the child
+      said the word.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
