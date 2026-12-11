@@ -1395,6 +1395,14 @@ rebuild without `--estimate-birth` and refit.
     - The middle of the table has no support from outside either: 437 (single) to
       602 (all) at 300, against 164 (Speechome), 186 (Mayor & Plunkett) and this
       project's own rate-mixing first look, 170 (73-408) at a mean score of 297.
+    - Figures reworked at Mike's request (2026-12-11): three panels on linear axes
+      (checklist curves, modelled total, off-form against on-form) and a second
+      file of stacked areas for the six children with most accepted tokens (on-form;
+      off-form with 2+ tokens so far; off-form with none). Model curves stop a
+      month after the last CDI. Read off the single-child figures: the transcript
+      counts run at roughly half the on-form count across the range and the table
+      at two to three times that; by 25 to 30 months about half of a child's
+      modelled vocabulary is off-form lemmas with no accepted token.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,

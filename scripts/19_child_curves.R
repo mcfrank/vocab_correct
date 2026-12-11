@@ -3,19 +3,22 @@
 #
 #   Rscript scripts/19_child_curves.R <real_summary.rds> <export dir> [out png]
 #
-# One line per child, no labels. Six panels:
+# One line per child, no labels, linear axes. Three panels:
 #   1 checklist: on-form lemmas the parent ticked, at each administration
-#   2 model: on-form lemmas known (from each child's fitted ability curve)
-#   3 transcripts: on-form lemmas with 2+ accepted tokens so far (running count)
-#   4 model: off-form lemmas known, each child's ability read through the fit's table
-#   5 transcripts: off-form lemmas with 2+ accepted tokens so far
-#   6 off-form against on-form: the fit's table (posterior median and 90% band), the same
+#   2 model: all lemmas known, on-form (from each child's fitted ability curve) plus
+#     off-form (the child's ability read through the fit's table)
+#   3 off-form against on-form: the fit's table (posterior median and 90% band), the same
 #     curve with every lemma at its median difficulty (dashed), each child's transcripts
-#     count against the ticked count at each administration, and the outside checks
+#     count (off-form lemmas with 2+ accepted tokens so far) against the ticked count at
+#     each administration, and the outside checks
 # The table averages over what is not known about each lemma's difficulty; the dashed
 # curve does not, and undercounts (a sum of probabilities at median difficulties is below
 # the median of the sum). The gap between the two is the part of the table that comes
 # from lemmas the data say little about.
+# A second file, <out>_stack.png, splits the modelled vocabulary of the children with most
+# tokens into on-form, off-form with transcript tokens, and off-form without.
+# Model curves run from a child's first transcript month or CDI to a month after the last
+# CDI, the end of the months the fit used.
 # Colour is the home type when <export dir>/child_flags.csv exists. The figure shows real
 # children: write it under figs/children/ (git-ignored), not into the repository.
 # Drafted with Claude Fable 5.2; not yet reviewed by a human.
@@ -65,7 +68,7 @@ for (i in seq_along(kids)) {
   cdi[[i]] <- data.frame(child = i, age = as.numeric(names(ticked)), n = as.numeric(ticked))
   cc <- bv$child_counts[bv$child_counts$child_id == id & bv$child_counts$lemma %in% lexm$lemma, ]
   mo <- sort(unique(bv$months$age_month[bv$months$child_id == id]))
-  ages <- seq(min(c(mo, cdi[[i]]$age)), max(c(mo, cdi[[i]]$age)))
+  ages <- seq(min(c(mo, cdi[[i]]$age)), max(cdi[[i]]$age) + 1)   # the fit's window ends a month after the last CDI
   d <- lemma_rows(st, p, i)
   th <- p$xi[i] + p$kappa[i] * log((ages + 0.5) / st$a0)
   Fk <- stats::plogis(outer(1 / d$s, th) - d$delta / d$s)
@@ -83,7 +86,7 @@ for (nm in c("cdi", "model", "seen")) {
   x <- get(nm); x$home <- droplevels(factor(home[x$child], c("one child", "other children", "not known"))); assign(nm, x)
 }
 
-# panel 6: the model's curve, and each administration's ticked count against the
+# panel 3: the model's curve, and each administration's ticked count against the
 # transcripts count at the last transcript month at or before it
 th_grid <- seq(-8, 8, 0.05); d1 <- lemma_rows(st, p, 1)
 curve <- data.frame(on = colSums(stats::plogis(outer(1 / d1$s[d1$on_form], th_grid) - d1$delta[d1$on_form])),
@@ -98,40 +101,72 @@ checks <- data.frame(on = c(50, 300, 50, 300, 630), off = c(11, 164, 6, 186, 121
                      src = rep(c("Speechome child", "Mayor & Plunkett"), c(2, 3)))
 
 cols <- c("one child" = "#0072B2", "other children" = "#D55E00", "not known" = "grey55")
-base <- theme_minimal(base_size = 11) +
-  theme(panel.grid.minor = element_blank(), plot.title = element_text(size = 11))
-lines <- function(d, y, title, ylab, pts = FALSE, logy = FALSE) {
-  g <- ggplot(d, aes(age, .data[[y]] + logy, group = child, colour = home)) +
+base <- theme_minimal(base_size = 12) +
+  theme(panel.grid.minor = element_blank(), plot.title = element_text(size = 12))
+note <- "Real children; not for the repository. Drafted with Claude Fable 5.2; not yet reviewed by a human."
+tag <- sprintf("fit %s (%d children)", basename(dirname(args[1])), length(kids))
+model$total <- model$on + model$off
+lines <- function(d, y, title, ylab, pts = FALSE) {
+  g <- ggplot(d, aes(age, .data[[y]], group = child, colour = home)) +
     geom_line(alpha = 0.7, linewidth = 0.5) +
     scale_colour_manual(values = cols, name = "Home") +
     labs(title = title, x = "Age (months)", y = ylab) + base
   if (pts) g <- g + geom_point(size = 0.9, alpha = 0.7, show.legend = FALSE)
-  if (logy) g <- g + scale_y_log10()
   g
 }
-g6 <- ggplot() +
-  geom_ribbon(data = tab, aes(on, ymin = lo + 1, ymax = hi + 1), fill = "grey80", alpha = 0.6) +
-  geom_line(data = tab, aes(on, off + 1), colour = "black", linewidth = 0.8) +
-  geom_line(data = curve[curve$on >= 1, ], aes(on, off + 1), colour = "black", linewidth = 0.5, linetype = "dashed") +
-  geom_point(data = pts, aes(on, off + 1, colour = home), size = 1.3, alpha = 0.75, show.legend = FALSE) +
-  geom_point(data = checks, aes(on, off + 1, shape = src), size = 2.6, stroke = 1) +
+g3 <- ggplot() +
+  geom_ribbon(data = tab, aes(on, ymin = lo, ymax = hi), fill = "grey80", alpha = 0.6) +
+  geom_line(data = tab, aes(on, off), colour = "black", linewidth = 0.8) +
+  geom_line(data = curve[curve$on >= 1 & curve$on <= 640, ], aes(on, off), colour = "black",
+            linewidth = 0.5, linetype = "dashed") +
+  geom_point(data = pts, aes(on, off, colour = home), size = 1.3, alpha = 0.75, show.legend = FALSE) +
+  geom_point(data = checks, aes(on, off, shape = src), size = 2.6, stroke = 1) +
   scale_shape_manual(values = c("Speechome child" = 4, "Mayor & Plunkett" = 2), name = "Outside checks") +
   scale_colour_manual(values = cols) +
-  scale_y_log10() +
-  labs(title = "6  Off-form against on-form", subtitle = "Table (line), median difficulties (dashed), transcripts (dots)",
-       x = "On-form lemmas (ticked, or known in the model)", y = "Off-form lemmas + 1 (log scale)") + base
-fig <- (lines(cdi, "n", "1  Checklist: on-form lemmas ticked", "Lemmas", pts = TRUE) +
-          lines(model, "on", "2  Model: on-form lemmas known", "Lemmas") +
-          lines(seen, "on", "3  Transcripts: on-form lemmas with 2+ tokens so far", "Lemmas")) /
-  (lines(model, "off", "4  Model: off-form lemmas known", "Lemmas + 1 (log scale)", logy = TRUE) +
-     lines(seen, "off", "5  Transcripts: off-form lemmas with 2+ tokens so far", "Lemmas + 1 (log scale)", logy = TRUE) +
-     g6) +
+  labs(title = "3  Off-form against on-form",
+       subtitle = "Table (line, 90% band), median difficulties (dashed),\ntranscripts: off-form lemmas with 2+ tokens so far (dots)",
+       x = "On-form lemmas (ticked, or known in the model)", y = "Off-form lemmas") + base
+fig <- lines(cdi, "n", "1  Checklist: on-form lemmas ticked", "Lemmas", pts = TRUE) +
+  lines(model, "total", "2  Model: all lemmas known (on-form + off-form)", "Lemmas") + g3 +
   plot_layout(guides = "collect") +
-  plot_annotation(title = sprintf("Per-child curves, fit %s (%d children)", res$tag %||% basename(dirname(args[1])), length(kids)),
-                  caption = "Real children; not for the repository. Drafted with Claude Fable 5.2; not yet reviewed by a human.")
+  plot_annotation(title = paste("Per-child curves,", tag), caption = note)
 dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
-ggsave(out, fig, width = 15, height = 8.5, dpi = 130)
+ggsave(out, fig, width = 16, height = 5.6, dpi = 130)
 cat("wrote", out, "\n")
+
+# Stacked areas for the children with most accepted tokens (and 3+ administrations): the
+# model's vocabulary at each age split into on-form lemmas, off-form lemmas with 2+
+# accepted tokens so far, and off-form lemmas with no such evidence. The middle region is
+# a count from the transcripts, capped at the model's off-form total; some of those
+# lemmas rest on false tokens, so it is not a subset of what the child knows.
+n_stack <- 6
+tok <- sapply(seq_along(kids), function(i) sum(bv$child_counts$n[bv$child_counts$child_id == kids[i]]))
+tok[table(factor(cdi$child, seq_along(kids))) < 3] <- -1
+dense <- order(-tok)[seq_len(min(n_stack, sum(tok >= 0)))]
+REG <- c("Off-form, no tokens (model only)", "Off-form, 2+ tokens so far", "On-form")
+stack <- local({ capped <<- 0; do.call(rbind, lapply(seq_along(dense), function(j) {
+  m <- model[model$child == dense[j], ]; s <- seen[seen$child == dense[j], ]
+  so <- sapply(m$age, function(a) if (any(s$age <= a)) s$off[max(which(s$age <= a))] else 0)
+  capped <<- capped + sum(so > m$off)
+  so <- pmin(so, m$off)
+  data.frame(panel = sprintf("Child %s (%s)", LETTERS[j], home[dense[j]]), age = m$age,
+             region = factor(rep(REG, each = nrow(m)), REG), n = c(m$off - so, so, m$on))
+})) })
+ticks <- do.call(rbind, lapply(seq_along(dense), function(j) {
+  transform(cdi[cdi$child == dense[j], c("age", "n")], panel = sprintf("Child %s (%s)", LETTERS[j], home[dense[j]]))
+}))
+gs <- ggplot(stack, aes(age, n)) +
+  geom_area(aes(fill = region), colour = "white", linewidth = 0.3) +
+  geom_point(data = ticks, aes(shape = "Checklist: on-form lemmas ticked"), size = 1.8) +
+  scale_fill_manual(values = stats::setNames(c("grey78", "#D55E00", "#0072B2"), REG), name = "Model vocabulary") +
+  scale_shape_manual(values = 16, name = NULL) +
+  facet_wrap(~panel, scales = "free") +
+  labs(title = paste("Where each child's modelled vocabulary comes from,", tag),
+       subtitle = "The six children with most accepted tokens. Orange is counted from the transcripts and includes lemmas that rest on false tokens.",
+       x = "Age (months)", y = "Lemmas", caption = note) + base
+out_stack <- sub("\\.png$", "_stack.png", out)
+ggsave(out_stack, gs, width = 14, height = 8, dpi = 130)
+cat("wrote", out_stack, " child-months where the transcripts count exceeded the model's off-form total:", capped, "\n")
 # pooled read-out for the log: the model's off-form count and the transcripts count where the
 # ticked count is 50 or under
 pts$band <- cut(pts$on, c(-1, 50, 150, 400, 700), labels = c("50 or under", "51 to 150", "151 to 400", "over 400"))
