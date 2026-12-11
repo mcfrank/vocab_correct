@@ -34,3 +34,4 @@ docs/NOTES_private.md
 # Per-child figures (real children stay out of the repo) and Quarto scratch
 figs/children/
 docs/.quarto/
+data/childes_child_month_stem.csv

@@ -1587,6 +1587,45 @@ rebuild without `--estimate-birth` and refit.
       from any child: 775 -> 922). Rated AoA adds almost nothing once the five are
       in. The screen holds abilities and token rates at the fit's values; the Stan
       model still takes one predictor only.
+  - **What the top end is doing: four checks (Mike, 2026-12-11).** Single-child
+    homes, export v6 with merges unless noted. Scratch scripts except script 23.
+    - The model against the outside checks, as a ratio: 6 to 11 at score 50 (66
+      against 6 to 11), 2.3 to 2.7 at 300 (437 against 164 to 186), 1.6 at 630
+      (1,962 against 1,216). Proportionally the top is the least inflated.
+    - Raw transcripts: off-form lemmas with 2+ accepted tokens so far, mean per
+      administration by score band (mean ticked 15 / 95 / 233 / 375 / 538): 14 /
+      90 / 102 / 159 / 414. The model table is 2.5 to 4 times this from 233 up.
+    - Rated AoA, no transcripts: within an administration, tick ~ log rated AoA
+      (+ log frequency) over checklist lemmas, summed over the 4,121 rated off-form
+      lemmas: 22 / 126 / 402 / 915 / 2,109 (with frequency 11 / 101 / 380 / 888 /
+      1,699). Above the model in the middle. Not decisive: checklist words were
+      chosen because children say them early, so it leans high, and near ceiling
+      the slope is barely identified.
+    - CHILDES paths (`scripts/23_childes_paths.R`, `results/childes_paths*.csv`):
+      48 target children with 20,000+ lexicon tokens, human transcripts; off-form
+      lemmas produced (2+ tokens so far) when checklist lemmas produced pass 50 /
+      100 / 200 / 300 / 400 / 500 / 550: median 19 / 42 / 107 / 208 / 376 / 765
+      (10 children) / 1,218 (2 children). Close to Speechome and Mayor & Plunkett.
+      **But a random sample of adult speech traces nearly the same path** (CHILDES
+      input: 11 / 32 / 94 / 183 / 327 / 585 / 815; BabyView other speakers: 11 / 33
+      / 109 / 222 / 401 / 734 / 1,040), and so do BabyView children's accepted
+      tokens (24 / 52 / 125 / 242 / 382). The path is mostly a property of word
+      frequencies, so it cannot tell real vocabulary from sampling; it does show
+      that BabyView accepted tokens have the on/off mix of CHILDES child speech.
+    - Richness calibrated on the checklist: Chao1 (types + singletons^2 / (2 x
+      doubletons)) on a child's accepted tokens, off-form, times ticked / Chao1 of
+      the on-form lemmas, for the nine children with 3,000+ tokens against the
+      model's per-child off-form total. Six children with 164 to 508 ticked:
+      ratio to the model 0.76 to 1.12 (median 0.98). Three with 593 to 613 ticked:
+      0.49, 0.58, 0.83 (870 to 1,590 off-form against 1,770 to 1,910).
+    - Reading: up to about 500 ticked the model's totals are what the token counts
+      themselves imply once coverage is corrected with the checklist, so the gap to
+      Speechome and Mayor & Plunkett there is in the accepted tokens (false tokens
+      on unknown words, or the outside numbers are low), not in the prior. At the
+      top the model is 1.2 to 2 times the calibrated figure. Likely cause, not yet
+      tested: the checklist is at ceiling, so ability above about 590 ticked is
+      barely constrained (model ability at 550 / 600 / 630: 2.5 / 3.5 / 4.5) and
+      rare words give no tokens to restrain it.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
