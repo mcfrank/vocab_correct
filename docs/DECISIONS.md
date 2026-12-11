@@ -1701,6 +1701,31 @@ rebuild without `--estimate-birth` and refit.
     target child said the word, said something else, another speaker said it, or
     unclear, by score group x lemma group x one or two tokens. Ticked lemmas are the
     benchmark. Supersedes the open request for precision by age and home type.
+  - **Reply from the transcripts session (2026-12-11): the hand-check needs a human
+    listener and Mike's go-ahead; existing codes put single-child homes at 7% false.**
+    - It cannot be done by that session (no reading or listening; a second model
+      pass would not be independent of the judge). It is a listening batch for a lab
+      coder, about 1.6 times the size of batch 4 (377 clips); the 378 off-form
+      tokens alone are about one batch 4. Our token table is on the 2026.2 corrected
+      labels, so the sampled tokens can be located as they are. The coders' columns
+      map onto the four verdicts; "immediately repeats an adult" would be a new
+      column.
+    - Existing codes (first coder, as reported): accepted words at 18+ months are
+      93% true in single-child homes and 79% in homes with other children; at 12 to
+      18 months in single-child homes 31 of 37, with 5 of the 6 errors the target
+      child saying something else. Coders agree well at 18+ (kappa 0.86) and poorly
+      on accepted words at 12 to 18 months (0.29). By how many accepted tokens of
+      the lemma the child has within 3 months: true in 4 of 5 (0-1 tokens), 17 of 20
+      (2-4), 26 of 34 (5-19), 81 of 90 (20+), all homes pooled: no trend, but 25
+      clips in the rare bins cannot tell 13% false from 29%.
+    - So the right row of the richness table for single-child homes is about 7%
+      false, not 13 to 29% (that range pooled the home types). Added as `s07`: 205 /
+      369 / 418 / 544 / 625 off-form lemmas at 109 / 227 / 379 / 498 / 578 ticked
+      (90% intervals about +-20%), against the model table's 150 / 320 / 595 / 925 /
+      1,370. If precision in the rare tail is the same 93%, the model is at or below
+      the tokens up to about 230 ticked and 1.4 to 2.2 times above them from 380 up.
+      Still open: precision for one- and two-token off-form lemmas specifically, and
+      Chao1 being a lower bound.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,

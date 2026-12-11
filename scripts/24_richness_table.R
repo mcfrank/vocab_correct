@@ -13,9 +13,10 @@
 # each of the three frequency bands and add up (rare ticked lemmas stand in for rare
 # off-form lemmas; noisy where few rare lemmas are ticked). Also: the plain count of
 # off-form lemmas with 2+ tokens so far, and a split-half capture-recapture version of
-# `none`. `s13`, `s29`, `s50`: 13%, 29% and 50% of the accepted tokens false, spread over
-# lemmas like other speakers' tokens (a first human check put the precision of accepted
-# tokens at 0.71 to 0.87 from 18 months; see docs/DECISIONS.md). `infant_share` is the
+# `none`. `s07`, `s13`, `s29`, `s50`: 7%, 13%, 29% and 50% of the accepted tokens false, spread
+# over lemmas like other speakers' tokens (human checks put the precision of accepted
+# tokens from 18 months at 0.71 to 0.87 over all homes and 0.93 in single-child homes;
+# see docs/DECISIONS.md). `infant_share` is the
 # share of accepted tokens the infant rate takes as false.
 #
 # It assumes the ticks are right, and that what Chao1 misses among ticked lemmas it misses
@@ -104,11 +105,11 @@ one_admin <- function(x, f_inf) {
              none = e0[["off"]], infant = est(f_inf)[["off"]], unticked = est(f_un)[["off"]],
              none_banded = est_b(zero), infant_banded = est_b(f_inf),
              infant_share = sum(f_inf[as.character(x$bin)] * x$A) / sum(x$K),
-             s13 = share(0.13), s29 = share(0.29), s50 = share(0.50),
+             s07 = share(0.07), s13 = share(0.13), s29 = share(0.29), s50 = share(0.50),
              split = split_half(x$K[off]) * sum(tick) / split_half(x$K[tick]))
 }
 adm <- split(d, paste(d$child, d$age))
-VERS <- c("heard2", "none", "infant", "unticked", "none_banded", "infant_banded", "split", "s13", "s29", "s50")
+VERS <- c("heard2", "none", "infant", "unticked", "none_banded", "infant_banded", "split", "s07", "s13", "s29", "s50")
 rows <- list(); fig_rows <- NULL
 for (g in c("one child", "other children", "not known", "all")) {
   ks <- if (g == "all") kids else kids[home == g]
@@ -144,7 +145,7 @@ print(tab[c("home", "score_band", "mean_ticked", "factor", "factor_rare", VERS)]
 
 # figure: single-child homes
 s <- tab[tab$home == "one child", ]
-LAB <- c(none = "every accepted token real", infant = "false at the infant rate (3-9% of tokens)",
+LAB <- c(none = "every accepted token real", s07 = "7% of tokens false (human check, these homes)",
          s13 = "13% of tokens false", s29 = "29% of tokens false", heard2 = "Counted: 2+ tokens so far")
 long <- do.call(rbind, lapply(names(LAB), function(v) data.frame(x = s$mean_ticked, y = s[[v]], lo = s[[paste0(v, "_lo")]], hi = s[[paste0(v, "_hi")]], src = LAB[[v]])))
 long$src <- factor(long$src, c(LAB, "Model table"))
