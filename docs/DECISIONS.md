@@ -1435,6 +1435,35 @@ rebuild without `--estimate-birth` and refit.
       baselines, nearer the unticked one, and the model sits two to four times
       above the unticked-baseline estimate at every score. What separates the
       readings is one quantity: how many tokens of unticked words are the child's.
+  - **Checklist against transcripts, word by word** (exploratory, 2026-12-11;
+    `scripts/21_cdi_vs_transcripts.R`, figures `figs/cdi_vs_transcripts_*.png`).
+    At each CDI a lemma is ticked and/or heard (2+ accepted tokens so far);
+    administrations grouped by age and by other-speaker tokens recorded so far;
+    homes with no known other child (22 children).
+    - Lemmas per administration, less / more recorded. 16 months and under: ticked
+      and heard 1 / 10, ticked not heard 7 / 19, heard not ticked 11 / 34, off-form
+      heard 6 / 29. 17 to 21: 20 / 68, 67 / 68, 44 / 83, 34 / 116. 22 to 26: 62 /
+      130, 151 / 106, 70 / 84, 77 / 165. 27 and up: 185 / 278, 197 / 163, 73 / 39,
+      190 / 321. So before 22 months more checklist lemmas are heard without a
+      tick than with one, and a third to two thirds of ticked lemmas are never
+      heard.
+    - Heard far more often than ticked: the most frequent function words (that,
+      this, it, a, the, be, do, can, I, you, here), plus no, look, go, want. These
+      are also the most frequent words of other speakers, so this is what
+      misattributed speech would look like; it is also where parents' ticks are
+      least reliable. The counts do not separate the two.
+    - Ticked but never heard is partly a matching fault: 17 checklist lemmas have
+      no token from any speaker in any child's recordings (uhoh, nightnight,
+      icecream, choochoo, quackquack, woofwoof, baabaa, yumyum, pattycake,
+      teddybear, bellybutton, greenbean, cockadoodledoo, hafta, lemme, glasses,
+      scissors). The transcripts carry them as separate words, and several of the
+      pieces are off-form lemmas with many accepted tokens (oh 6,781, uh 2,605,
+      let 1,884, boo 863, cream 577, doo 458, bow 440, ba 418). Some of these are
+      among the off-form lemmas the fits rate easiest. Not yet fixed: it needs
+      counts with these items joined before lemmatising (transcripts session) or
+      a mapping of the pieces.
+    - Off-form lemmas heard most: interjections (yeah, okay, oh, uh, wow, whoa,
+      hey, yay, mm), number words, and know, come, right, ready, again.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
