@@ -1551,6 +1551,42 @@ rebuild without `--estimate-birth` and refit.
     - Reading: sharper difficulties make panel 4 sparser but do not lower the
       totals. At the top the total is the mean function extrapolated to lemmas the
       transcripts say almost nothing about. Not yet tested in Stan; no refit run.
+  - **Predictor suite for off-form difficulty, after Braginsky et al. (2019) (Mike,
+    2026-12-11: "we'd want concreteness, MLU, and number of phonemes at least";
+    the three above "sound good too").**
+    - Correction: the fits since `tb14` (`tb14_v4_acc`, `tb18_*`, `tb19_*`) were run
+      without `LEMMA_AOA`, so their off-form difficulty has only a class intercept and
+      a frequency slope per class; the rated age of acquisition is not in them.
+    - `data/difficulty_predictors.csv` (`data-raw/build_predictors.R`), one row per
+      lexicon lemma: concreteness (Brysbaert et al., 2014), phonemes (CMU dictionary
+      0.7b, first pronunciation; Braginsky et al. used eSpeak), and from CHILDES
+      (`scripts/22_pull_childes_mlu.R`, `data/childes_lemma_mlu.csv`) the mean length
+      of the utterances a lemma occurs in and its counts as the only and as the last
+      word. Off-form coverage: concreteness 4,448 of 5,080, phonemes 4,593, MLU
+      5,052; all three 4,317. Not used here: babiness (norms cover few words),
+      valence, arousal, and the newer manuscript's sensorimotor, morphological and
+      distributional predictors.
+    - Screen as above (single-child fit, normal residual, main effects, predictors
+      standardised over off-form lemmas, missing values imputed from class and
+      frequency). Log-likelihood gain over class + frequency (-1,743.7, residual sd
+      3.10), residual sd, and off-form at 50 / 300 / 630:
+      - rated AoA alone: +38; 2.92; 51 / 377 / 1,883
+      - concreteness, phonemes, MLU: +231; 2.12; 53 / 450 / 2,156 (per sd:
+        concreteness 2.0 easier, MLU 1.8 harder, phonemes 0.5 harder; the signs of
+        the paper)
+      - with solo and final frequency: +246; 2.02; 52 / 442 / 2,188 (solo 0.6
+        easier, final 0)
+      - rated AoA on top of those five: +5 more
+      - child-to-input ratio, number, interjection alone: +267; 1.94; 52 / 431 / 2,069
+      - all nine: +339; 1.63; 52 / 450 / 2,217 (concreteness 1.0, MLU 0.9, phonemes
+        0.3, solo 0.35, ratio 1.6, number 4.6, interjection 0.5, rated AoA 0.2)
+      - concreteness and MLU by class on top: +6 for 6 parameters
+    - Reading: the suite halves the unexplained spread and concentrates the mass
+      (80% of it at score 50 on 212 lemmas, from 307), but the totals do not fall;
+      the middle and top rise by about 15% (at 630, lemmas with no accepted token
+      from any child: 775 -> 922). Rated AoA adds almost nothing once the five are
+      in. The screen holds abilities and token rates at the fit's values; the Stan
+      model still takes one predictor only.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
