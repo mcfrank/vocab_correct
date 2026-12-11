@@ -12,7 +12,7 @@ lemma_pars <- function(x) {
              psi_on = "psi_raw_on", psi_off = "psi_raw_off"), vec),
     as.list(x[c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
                 "alpha_r", "e0", "e1")]),
-    list(g_aoa = if ("g_aoa" %in% names(x)) x[["g_aoa"]] else 0))
+    list(g_aoa = if ("g_aoa" %in% names(x)) x[["g_aoa"]] else 0, g_off = vec("g_off")))
 }
 
 #' Point values of the parameters, from the summary of a fit.
@@ -40,7 +40,8 @@ lemma_rows <- function(st, p, i) {
     cls = c(st$cls_on, st$cls_off), pA = c(st$pA_on[i, ], st$pA_off[i, ]),
     delta = c(st$delta_on,
               p$a_off[st$cls_off] + p$beta_off[st$cls_off] * st$rar_off + p$tau_off * p$z_off +
-                (if (is.null(st$x_off)) 0 else p$g_aoa * st$x_off)),
+                (if (is.null(st$x_off)) 0 else p$g_aoa * st$x_off) +
+                (if (length(p$g_off)) drop(st$X_off %*% p$g_off) else 0)),
     s = rep(c(1, p$s_off), c(st$J, st$W)),
     ef = c(exp(c(0, p$h_raw[seq_len(C - 1)])[st$cls_on] + p$sigma_psi * p$psi_on),
            exp(p$h_raw[C - 1 + st$cls_off] + p$sigma_psi * p$psi_off)))
@@ -180,6 +181,11 @@ lemma_data_of <- function(res, bv_dir) {
   lexm <- prep_lexicon(utils::read.csv("data/lexicon.csv"), utils::read.csv("data/on_form_delta.csv"))
   merges <- if (!is.null(res$merges_file) && nzchar(res$merges_file)) utils::read.csv(res$merges_file) else NULL
   if (!is.null(merges)) lexm <- merge_lexicon(lexm, merges)
+  preds <- NULL                                                        # needs R/predictors.R
+  if (!is.null(res$predictors_file) && nzchar(res$predictors_file)) {
+    lexm <- add_predictors(lexm, utils::read.csv(res$predictors_file), utils::read.csv("data/lexicon.csv"))
+    preds <- res$predictors
+  }
   prior <- c(rho0_mean = 0, rho0_sd = 1, rho1_mean = 0, rho1_sd = 1)   # unused
   n_off <- if (res$dims$W < sum(!lexm$on_form)) res$dims$W else NULL
   n_on <- if (res$dims$J < sum(lexm$on_form)) res$dims$J else NULL
@@ -192,7 +198,7 @@ lemma_data_of <- function(res, bv_dir) {
     sd <- make_stan_data(lexm, s$months, s$cdi, s$child_counts, s$adult_counts, prior,
                          other_months = s$other_months, min_age = min_age,
                          null_max_age = null_max_age)
-    st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
+    st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, predictors = preds)
     if (isTRUE(res$true_pA)) st <- use_true_pA(st, sd, s$truth$pA)
     lx <- sd$info$lexm
     ord <- lemma_order(sd, st)
@@ -214,7 +220,7 @@ lemma_data_of <- function(res, bv_dir) {
                         n_tokens = mt$n_other_lexicon)
     sd <- make_stan_data(lexm, bv$months, bv$cdi, bv$child_counts, bv$adult_counts, prior,
                          other_months = other, min_age = min_age, null_max_age = null_max_age)
-    st <- make_lemma_data(sd, n_off = n_off, n_on = n_on)
+    st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, predictors = preds)
   }
   stopifnot(identical(st$off_keep, res$off_keep), st$I == res$dims$I)   # the fit's own data
   list(st = st, sd = sd, lemmas = sd$info$lexm$lemma[lemma_order(sd, st)], known = known)

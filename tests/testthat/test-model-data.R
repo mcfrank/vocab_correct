@@ -121,6 +121,21 @@ test_that("the word-level data split every off-form pair into zero or positive c
   expect_equal(slr$x_off, aoa_feature(lexm, rt)[!lexm$on_form])
   K <- matrix(sdr$stan$po_K, 2, 60, byrow = TRUE)
   expect_equal(sl$nZ + sl$nP, 2 * 60)
+  # further predictors: columns of the lexicon, off-form rows, in the lemmas' order
+  expect_equal(sl$P, 0); expect_equal(dim(sl$X_off), c(60, 0))
+  lxp <- lexm; lxp$conc <- seq(-1, 1, length.out = nrow(lxp)); lxp$num <- as.numeric(seq_len(nrow(lxp)) %% 7 == 0)
+  sdp <- make_stan_data(lxp, simr$months, simr$cdi, simr$child_counts, simr$adult_counts,
+                        prior, bins_per_class = 3, other_months = simr$other_months)
+  slp <- make_lemma_data(sdp, n_top = 10, scores = c(3, 6, 9), predictors = c("conc", "num"), g_off_sd = 2)
+  off <- !sdp$info$lexm$on_form
+  expect_equal(slp$P, 2); expect_equal(slp$g_off_sd, 2)
+  expect_equal(unname(slp$X_off), unname(as.matrix(sdp$info$lexm[off, c("conc", "num")])))
+  expect_equal(slp$X_off[, "conc"], lxp$conc[match(sdp$info$lexm$lemma[off], lxp$lemma)])
+  slp$fix_s <- slp$fix_f <- 0; sl0 <- sl; sl0$fix_s <- sl0$fix_f <- 0
+  expect_length(lemma_init(slp, "vocab_lemma_conv")()$g_off, 2)
+  expect_null(lemma_init(sl0, "vocab_lemma_conv")()$g_off)
+  few <- make_lemma_data(sdp, n_top = 10, scores = c(3, 6, 9), predictors = "conc", n_off = 12)
+  expect_equal(few$X_off[, 1], sdp$info$lexm$conc[off][few$off_keep])
   expect_equal(sl$ze - sl$zs + 1, as.integer(rowSums(K == 0)))
   expect_equal(sl$pe - sl$ps + 1, as.integer(rowSums(K > 0)))
   # Child b's positive pairs carry child b's counts for the right lemmas.
@@ -299,6 +314,10 @@ test_that("simulate_rates adds the rating's effect to off-form difficulty only",
   par$g_aoa <- 2
   shifted <- simulate_rates(des, lx, par, seed = 5)$truth$delta
   expect_equal(shifted - base, ifelse(lx$on_form, 0, 2 * lx$x_aoa))
+  par$g_aoa <- 0; lx$u <- rev(lx$x_aoa); lx$v <- as.numeric(seq_len(nrow(lx)) %% 5 == 0)
+  par$g_off <- c(u = -1.5, v = 3)
+  moved <- simulate_rates(des, lx, par, seed = 5)$truth$delta
+  expect_equal(moved - base, ifelse(lx$on_form, 0, -1.5 * lx$u + 3 * lx$v))
 })
 
 test_that("reported_at discounts the true count by misses and one-off errors", {

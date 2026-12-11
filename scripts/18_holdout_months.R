@@ -14,7 +14,7 @@
 # on-/off-form, pooled counts only.
 
 for (f in c("lexicon.R", "simulate.R", "model_data.R", "babyview_data.R", "recover.R",
-            "fit_lemma.R", "counts.R", "child_panels.R")) {
+            "fit_lemma.R", "predictors.R", "counts.R", "child_panels.R")) {
   source(file.path("R", f))
 }
 args <- commandArgs(trailingOnly = TRUE)

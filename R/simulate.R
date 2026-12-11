@@ -159,6 +159,7 @@ sim_params_rates <- function() {
     infant_real = TRUE,                     # FALSE: no real tokens in the infant months
     e0 = 0.01, e1 = 0.05, adult_sd = 0.7, p0 = 1e-4,
     g_aoa = 0,                              # off-form difficulty per unit of lexm$x_aoa (if present)
+    g_off = numeric(0),                     # named: off-form difficulty per unit of those columns of lexm
     m_miss = c(0, 0, 0, 0),                 # persistent CDI miss rate of a typical parent, by class
     sd_m = 0                                # spread of parents on the logit of that rate
   )
@@ -191,6 +192,9 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
     par$beta_off[lexm$cls[off]] * (stats::median(lexm$lp[off]) - lexm$lp[off]) +
     stats::rnorm(sum(off), 0, par$tau_off)
   if (!is.null(lexm$x_aoa)) delta[off] <- delta[off] + par$g_aoa * lexm$x_aoa[off]
+  if (length(par$g_off)) {
+    delta[off] <- delta[off] + drop(as.matrix(lexm[off, names(par$g_off), drop = FALSE]) %*% par$g_off)
+  }
   s_w <- ifelse(off, par$s_off, 1)
   h_w <- ifelse(off, par$h_off[lexm$cls], par$h_on[lexm$cls]) +
     stats::rnorm(W, 0, par$sd_false_word)

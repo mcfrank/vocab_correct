@@ -101,3 +101,11 @@ test_that("months_prediction scales with the others' tokens and knows less earli
   # two or more false tokens: the negative binomial tail
   expect_equal(a$two0, 1 - stats::pnbinom(1, size = p$alpha_f, mu = a$lam0))
 })
+
+test_that("lemma_rows adds the predictors' effect to off-form difficulty only", {
+  st2 <- st; st2$X_off <- cbind(a = seq(-1, 1, length.out = st$W), b = rep(c(0, 1), length.out = st$W))
+  p2 <- p; p2$g_off <- c(2, -3)
+  expect_equal(lemma_rows(st2, p2, 1)$delta - lemma_rows(st, p, 1)$delta,
+               c(rep(0, st$J), 2 * st2$X_off[, "a"] - 3 * st2$X_off[, "b"]), ignore_attr = TRUE)
+  expect_equal(lemma_pars(c(x, "g_off[1]" = 2, "g_off[2]" = -3))$g_off, c(2, -3))
+})

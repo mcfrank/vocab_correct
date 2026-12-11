@@ -1726,6 +1726,29 @@ rebuild without `--estimate-birth` and refit.
       the tokens up to about 230 ticked and 1.4 to 2.2 times above them from 380 up.
       Still open: precision for one- and two-token off-form lemmas specifically, and
       Chao1 being a lower bound.
+  - **Predictor suite in the model (Mike, 2026-12-11: "should go in the model";
+    code only, no fit yet).** `stan/vocab_lemma_conv.stan` takes a matrix `X_off`
+    (off-form lemmas x P predictors) with coefficients `g_off ~ normal(0,
+    g_off_sd)`, added to off-form difficulty beside the class intercept, the
+    frequency slope and the old single rating term (`x_off`, `g_aoa`, left as it
+    was). P = 0 is the old model. The fast memory layout is kept (stanc --O1: the
+    same four small vectors array-of-structs before and after).
+    - `R/predictors.R`, `add_predictors()`: the eight from the screen. concreteness,
+      phonemes, log MLU, log share of utterances where the lemma is alone / last,
+      log CHILDES child-to-adult token ratio: mean 0, sd 1 over off-form lemmas,
+      missing values imputed from class and log frequency. number and interjection:
+      0 / 1 (31 and 130 off-form lemmas). No rated AoA (it added +5 log-likelihood
+      on top of these in the screen).
+    - Settings in `scripts/10_fit_lemma.R`: `LEMMA_PREDICTORS` (the predictor file),
+      `LEMMA_PRED_COLS` (a subset), `LEMMA_G_OFF_SD` (3), `LEMMA_SIM_G_OFF`
+      (simulated coefficients). The summary keeps the file and names, and
+      `lemma_data_of()`, `lemma_rows()` and `simulate_rates()` use them.
+      `vocab_lemma_miss.stan` is not changed.
+    - Prior sd 3 on a logit scale: the screen's coefficients were up to 2.6 per sd
+      for the continuous predictors and -4.6 to -6 for number words.
+    - Next: recovery on the larger bed (500 off-form lemmas, so about 3 number words
+      and 13 interjections: those two coefficients will be loose there), then, only
+      when Mike says so, the real data on export v6 with merges.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
