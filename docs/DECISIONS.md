@@ -1726,6 +1726,12 @@ rebuild without `--estimate-birth` and refit.
       the tokens up to about 230 ticked and 1.4 to 2.2 times above them from 380 up.
       Still open: precision for one- and two-token off-form lemmas specifically, and
       Chao1 being a lower bound.
+    - Hand-check batch drawn (transcripts session, 2026-12-11; not yet coded,
+      waiting for Mike to ask a coder). All 578 sample rows resolved to their 661
+      tokens in 487 recordings (the v4 token table matched the hand-off table row
+      by row). Audio, 5 s each side, coder blind to score and word group; 100 clips
+      double-coded; a `repeats_adult` column added. Results to come as the agreed
+      aggregates plus age band x word group and age band x score group.
   - **Predictor suite in the model (Mike, 2026-12-11: "should go in the model";
     code only, no fit yet).** `stan/vocab_lemma_conv.stan` takes a matrix `X_off`
     (off-form lemmas x P predictors) with coefficients `g_off ~ normal(0,
