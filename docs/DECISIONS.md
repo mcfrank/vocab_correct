@@ -1765,7 +1765,7 @@ rebuild without `--estimate-birth` and refit.
       232 (175-287) against 220 at the top score; data set 2: 207 (145-274) against
       223). The table for the 1,000 most frequent lemmas is covered in data set 1
       but low in data set 2 at 7 of 9 scores (53 (44-63) against 64 at the top;
-      32 (15-29) against 17 at score 200, first miss). Reading: the predictor model
+      10 (5-17) against 17 at score 200, the first miss). Reading: the predictor model
       runs and recovers what it should on the small bed; adding eight predictors did
       not destabilise the fit. Not yet checked whether earlier recoveries show the
       same low top-1000 table in data set 2.
