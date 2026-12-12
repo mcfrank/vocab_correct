@@ -1756,6 +1756,19 @@ rebuild without `--estimate-birth` and refit.
       55568826 (30 + 20 iterations, 36 min): compiled and sampled without errors;
       not converged (R-hat to 2.1), so not a result. Data sets 1 and 2
       (`tb20_pred_sim`, 55568827, 55568828) start after it.
+    - Results (3.7 h each; summaries in `fits/lemma_tb20/`): no divergences, no
+      tree-depth hits, R-hat at most 1.04, least bulk ESS 70. 90% intervals cover
+      15 of the 16 simulated coefficients (data set 2 misses phonemes: 0.3 against
+      -2.24 to 0.18). They are wide on this bed (2 to 3 logits for the continuous
+      predictors, 5 to 8 for number and interjection), as expected with 500 lemmas.
+      Off-form table covered at all nine scores in both data sets (data set 1:
+      232 (175-287) against 220 at the top score; data set 2: 207 (145-274) against
+      223). The table for the 1,000 most frequent lemmas is covered in data set 1
+      but low in data set 2 at 7 of 9 scores (53 (44-63) against 64 at the top;
+      32 (15-29) against 17 at score 200, first miss). Reading: the predictor model
+      runs and recovers what it should on the small bed; adding eight predictors did
+      not destabilise the fit. Not yet checked whether earlier recoveries show the
+      same low top-1000 table in data set 2.
 
 - **Model write-up and single-child figure (Mike, 2026-12-08)**:
   - `docs/model.qmd` (PDF by `quarto render`, through Typst): the generative sequence,
