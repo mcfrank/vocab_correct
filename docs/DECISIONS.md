@@ -1823,6 +1823,19 @@ rebuild without `--estimate-birth` and refit.
         above the outside checks at 50 and 300.
       - Whether the rise from tb18 is the predictors or v6 with merges cannot be told
         until the baseline converges.
+      - **Two modes (2026-12-17).** Per-chain sampling means (lp, `s_off`,
+        `alpha_f`, `b`, off-form at score 400): baseline chains 1, 2, 4: about
+        -50,590, 0.95, 0.40, 0.96, 660; chain 3: -50,762, 1.61, 0.57, 0.87, 813.
+        The predictor fit's four chains: -50,910, 1.76, 0.65, 0.88, 1,155, i.e. the
+        same region as baseline chain 3. So the predictor fit may sit in the poorer
+        mode too (its lp is not directly comparable: different parameters). The
+        modes trade the spread of off-form difficulty (`s_off`) against the false
+        tokens' shape and the frequency exponent of real tokens, and they move the
+        table a lot.
+      - Runs: chains 1, 2, 4 of the baseline summarised (`LEMMA_REUSE_CHAINS`,
+        56227548; the 4-chain summary kept as `real_summary_4chains.rds`), and the
+        baseline rerun with 8 chains, 1,000 warmup, 500 draws
+        (`tb21_v6_single_base8`, 56227549) to see how often each mode turns up.
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo
