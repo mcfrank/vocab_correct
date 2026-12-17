@@ -1786,6 +1786,15 @@ rebuild without `--estimate-birth` and refit.
     - Next: recovery on the larger bed (500 off-form lemmas, so about 3 number words
       and 13 interjections: those two coefficients will be loose there), then, only
       when Mike says so, the real data on export v6 with merges.
+    - **Real fits submitted (Mike, 2026-12-17: "Yes, fit it"; drafted with Claude Opus
+      5.5).** Code copy `~/vocab-correct-tb21` (tb20 with its compiled model; R,
+      scripts and data checksums match the laptop at 7983f63) plus export v6 and
+      `data-raw/lemma_merges.csv`. Single-child homes (11), accepted tokens
+      (`n_s50,n_s80`), the same settings as `tb18_v4_acc_single` (500 +
+      500, depth 8, `owners`). Two fits, so the predictors' effect is not mixed up
+      with the move to v6 and merges: `tb21_v6_single_pred` (56181916) and
+      `tb21_v6_single_base` (56181917, no predictors), both after a smoke test
+      (56181915, 30 + 20).
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo
