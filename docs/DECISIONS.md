@@ -1795,6 +1795,34 @@ rebuild without `--estimate-birth` and refit.
       with the move to v6 and merges: `tb21_v6_single_pred` (56181916) and
       `tb21_v6_single_base` (56181917, no predictors), both after a smoke test
       (56181915, 30 + 20).
+    - **Results (collected 2026-12-17; drafted with Claude Opus 5.5).** Both ran
+      about 3.6 h, no divergences, no treedepth hits. Tables in
+      `results/lemma_table_tb21_v6_single_{pred,base}.csv`, summaries in
+      `fits/lemma_tb21_{pred,base}/` (git-ignored).
+      - With predictors: converged (R-hat at most 1.06, min bulk ESS 61, on the
+        false-token shape `alpha_f`). Coefficients per sd (90%): concreteness -1.15
+        (-1.40, -0.93), phonemes 0.79 (0.60, 0.99), MLU 1.26 (1.01, 1.55), solo
+        -0.49 (-0.68, -0.30), final 0.08 (-0.11, 0.27), CHILDES child/adult ratio
+        -1.63 (-1.87, -1.39), number -4.4 (-6.1, -2.8), interjection 1.8 (-1.6, 4.9).
+        Same signs as the screen. `s_off` 1.76, `tau_off` 1.89, `e1` 0.052.
+      - Without predictors: **not converged** (R-hat up to 1.60, bulk ESS 7; `s_off`
+        0.69 to 1.73 across chains, so chains sit in different places). Its table is
+        not usable; median shown only for orientation.
+
+      | score | 50 | 100 | 200 | 300 | 400 | 500 | 550 | 600 | 630 |
+      |---|---|---|---|---|---|---|---|---|---|
+      | tb21 with predictors | 230 | 374 | 625 | 871 | 1,155 | 1,546 | 1,843 | 2,349 | 3,218 |
+      | tb21 without (not converged) | 85 | 158 | 305 | 471 | 686 | 1,019 | 1,296 | 1,807 | 2,803 |
+      | tb18 single, v4, no merges | 66 | 135 | 277 | 437 | 637 | 931 | 1,161 | 1,537 | 1,962 |
+
+      - Against the hand-checked richness rows (single-child homes, 400 / 590 / 709
+        / 976 / 1,092 at 109 / 227 / 379 / 498 / 578 ticked), the predictor table is
+        about the same at the bottom (about 397 at 109) and 1.2, 1.5, 1.6 and 1.9
+        times above from 227 up. Richness leans low, so that gap is not decisive, but
+        the predictor table is well above every model-free figure from 300 up and
+        above the outside checks at 50 and 300.
+      - Whether the rise from tb18 is the predictors or v6 with merges cannot be told
+        until the baseline converges.
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo
