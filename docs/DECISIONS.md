@@ -1732,6 +1732,37 @@ rebuild without `--estimate-birth` and refit.
       by row). Audio, 5 s each side, coder blind to score and word group; 100 clips
       double-coded; a `repeats_adult` column added. Results to come as the agreed
       aggregates plus age band x word group and age band x score group.
+    - **Hand-check results (transcripts session, 2026-12-17; drafted with Claude
+      Opus 5.5).** Of 661 tokens of lemmas with one or two accepted tokens, the
+      target child said the word in 494 (75%, 71-78%). The speaker is right in 97%;
+      the error is the word (babble 70, another word 54). Share said: off-form 75%,
+      ticked 82%, unticked 66%; high-scoring children 83%, low 68%; one token 71%,
+      two 79%; age 12-17 54% (almost all low-group), 18-23 73%, 24-29 77%, 30+ 89%.
+      An adult said the word just before in 23% of the true tokens. Coders agree
+      poorly (kappa 0.47 between coders, n 89): the share is 64% if both must agree,
+      84% if either. Aggregates in `data/handcheck_units.csv` (child x lemma units:
+      seen once, kept; seen twice, any and both kept, by score and word group).
+    - Used in `checked_richness()` (`R/richness.R`): singletons and doubletons are
+      thinned by these rates, on the ticked and the off-form side each with its own
+      rates, lemmas with 3+ tokens taken as real. Pooled rates: seen once kept 0.71
+      (ticked) and 0.72 (off-form); seen twice, both kept 0.80 and 0.67.
+    - **Result: almost no change from "every token real"**, because rare ticked
+      tokens are wrong as often as rare off-form ones, so the calibration factor
+      rises as much as the off-form count falls. Single-child homes, at 109 / 227 /
+      379 / 498 / 578 ticked: `hc_all` 400 / 590 / 709 / 976 / 1,092 (`none` 424 /
+      633 / 742 / 1,010 / 1,130). Low-group rates, high-group rates and the two coder
+      scalings stay within -10% / +7% of `hc_all`. The model table (tb14) at those
+      scores is about 300 / 540 / 840 / 1,160 / 1,550: the tokens sit above it at the
+      bottom, a little below in the middle and about 30% below at the top.
+    - So the `s07` / `s13` / `s29` rows were the wrong model of error: they put all
+      false tokens on lemmas the child does not say, spread like adult speech. The
+      hand check shows errors land on known and unknown lemmas alike.
+    - What is left at the top: Chao1's missed share is calibrated on ticked lemmas,
+      which are commoner than off-form ones, so the off-form figure still leans low.
+      The gap at 578 ticked (1,092 against about 1,550) is within what that could
+      do; the check does not settle it. The rates come from six children at their
+      last CDI and are applied to every CDI and, in the table, to the other home
+      groups too (those rows are not backed by this check).
   - **Predictor suite in the model (Mike, 2026-12-11: "should go in the model";
     code only, no fit yet).** `stan/vocab_lemma_conv.stan` takes a matrix `X_off`
     (off-form lemmas x P predictors) with coefficients `g_off ~ normal(0,

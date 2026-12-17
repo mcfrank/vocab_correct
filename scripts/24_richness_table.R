@@ -16,7 +16,10 @@
 # `none`. `s07`, `s13`, `s29`, `s50`: 7%, 13%, 29% and 50% of the accepted tokens false, spread
 # over lemmas like other speakers' tokens (human checks put the precision of accepted
 # tokens from 18 months at 0.71 to 0.87 over all homes and 0.93 in single-child homes;
-# see docs/DECISIONS.md). `infant_share` is the
+# see docs/DECISIONS.md). `hc_all`, `hc_low`, `hc_high`: lemmas seen once or twice thinned
+# by the hand check of such tokens (data/handcheck_units.csv; pooled, low-scoring and
+# high-scoring children's rates; strict and lenient scale them for coder disagreement; see
+# checked_richness()). `infant_share` is the
 # share of accepted tokens the infant rate takes as false.
 #
 # It assumes the ticks are right, and that what Chao1 misses among ticked lemmas it misses
@@ -94,6 +97,7 @@ one_admin <- function(x, f_inf) {
   }
   # a given share of the accepted tokens false, spread like other speakers' tokens
   share <- function(q) calibrated_richness(x$K, x$group, q * sum(x$K) * x$A / sum(x$A))[["off"]]
+  hc <- function(sg) checked_richness(x$K, x$group, HC[[sg]])[["off"]]
   zero <- c("0-49" = 0, "50-199" = 0, "200+" = 0)
   e0 <- est(zero); tick <- x$group == "on-form, parent: yes"; off <- x$group == "off-form"
   rare <- x$bin == "0-49"
@@ -106,10 +110,26 @@ one_admin <- function(x, f_inf) {
              none_banded = est_b(zero), infant_banded = est_b(f_inf),
              infant_share = sum(f_inf[as.character(x$bin)] * x$A) / sum(x$K),
              s07 = share(0.07), s13 = share(0.13), s29 = share(0.29), s50 = share(0.50),
+             hc_all = hc("all"), hc_low = hc("low"), hc_high = hc("high"),
+             hc_strict = hc("strict"), hc_lenient = hc("lenient"),
              split = split_half(x$K[off]) * sum(tick) / split_half(x$K[tick]))
 }
+# hand check of lemmas with one or two accepted tokens (6 children in single-child homes,
+# 3 lowest and 3 highest scoring; aggregates in data/handcheck_units.csv): share of lemmas
+# seen once that the child said, and of lemmas seen twice with any and with both tokens said
+hcu <- read.csv("data/handcheck_units.csv")
+hc_rates <- function(u) {
+  r <- function(g, k, col) sum(u[[col]][u$lemma_group == g & u$lemma_tokens == k]) / sum(u$units[u$lemma_group == g & u$lemma_tokens == k])
+  rbind(tick = c(p1 = r("tick", 1, "any_a"), any2 = r("tick", 2, "any_a"), all2 = r("tick", 2, "all_a")),
+        off = c(p1 = r("off", 1, "any_a"), any2 = r("off", 2, "any_a"), all2 = r("off", 2, "all_a")))
+}
+HC <- list(all = hc_rates(hcu), low = hc_rates(hcu[hcu$score_group == "low", ]), high = hc_rates(hcu[hcu$score_group == "high", ]))
+# coder disagreement: the share said is 64% if both coders must agree and 84% if either
+# will do, against 75% from the main sheet; scale every rate by those ratios (cap 1)
+HC$strict <- HC$all * 64 / 75; HC$lenient <- pmin(HC$all * 84 / 75, 1)
+print(lapply(HC, round, 2))
 adm <- split(d, paste(d$child, d$age))
-VERS <- c("heard2", "none", "infant", "unticked", "none_banded", "infant_banded", "split", "s07", "s13", "s29", "s50")
+VERS <- c("heard2", "none", "infant", "unticked", "none_banded", "infant_banded", "split", "s07", "s13", "s29", "s50", "hc_all", "hc_low", "hc_high", "hc_strict", "hc_lenient")
 rows <- list(); fig_rows <- NULL
 for (g in c("one child", "other children", "not known", "all")) {
   ks <- if (g == "all") kids else kids[home == g]
@@ -145,8 +165,8 @@ print(tab[c("home", "score_band", "mean_ticked", "factor", "factor_rare", VERS)]
 
 # figure: single-child homes
 s <- tab[tab$home == "one child", ]
-LAB <- c(none = "every accepted token real", s07 = "7% of tokens false (human check, these homes)",
-         s13 = "13% of tokens false", s29 = "29% of tokens false", heard2 = "Counted: 2+ tokens so far")
+LAB <- c(none = "every accepted token real", s07 = "7% of tokens false (earlier check, these homes)",
+         hc_all = "rare tokens thinned by the hand check", s29 = "29% of tokens false", heard2 = "Counted: 2+ tokens so far")
 long <- do.call(rbind, lapply(names(LAB), function(v) data.frame(x = s$mean_ticked, y = s[[v]], lo = s[[paste0(v, "_lo")]], hi = s[[paste0(v, "_hi")]], src = LAB[[v]])))
 long$src <- factor(long$src, c(LAB, "Model table"))
 checks <- data.frame(x = c(50, 300, 50, 300, 630), y = c(11, 164, 6, 186, 1216),
@@ -154,13 +174,13 @@ checks <- data.frame(x = c(50, 300, 50, 300, 630), y = c(11, 164, 6, 186, 1216),
 fig <- ggplot(long, aes(x, y, colour = src)) +
   geom_linerange(aes(ymin = lo, ymax = hi), alpha = 0.45) + geom_line() + geom_point(size = 2) +
   geom_point(data = checks, aes(shape = src), colour = "black", size = 2.8, stroke = 1) +
-  scale_colour_manual(values = c(stats::setNames(c("#08306B", "#2171B5", "#6BAED6", "#9ECAE1", "grey50"), LAB), "Model table" = "black"),
+  scale_colour_manual(values = c(stats::setNames(c("#08306B", "#2171B5", "#D95F02", "#9ECAE1", "grey50"), LAB), "Model table" = "black"),
                       name = "Richness estimate, by what is\nassumed about false tokens", drop = FALSE) +
   scale_shape_manual(values = c("Speechome child" = 4, "Mayor & Plunkett" = 2), name = "Outside checks") +
   labs(title = "Off-form lemmas by checklist score, single-child homes",
        subtitle = "From each child's own token counts, calibrated on the ticked lemmas; bars are 90% intervals over children",
        x = "On-form lemmas ticked (band mean)", y = "Off-form lemmas",
-       caption = "Drafted with Claude Fable 5.2; not yet reviewed by a human.") +
+       caption = "Drafted with Claude Fable 5.2 and Claude Opus 5.5; not yet reviewed by a human.") +
   theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank())
 if (nzchar(Sys.getenv("LEMMA_TABLE"))) {
   tb <- read.csv(Sys.getenv("LEMMA_TABLE"))

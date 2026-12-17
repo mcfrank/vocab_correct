@@ -66,3 +66,30 @@ calibrated_richness <- function(K, group, lambda = 0) {
   }
   c(ticked = sum(tick), factor = f, off_seen = n[1], off_raw = raw, off = raw * f)
 }
+
+#' Off-form lemmas a child says at one CDI, with rare tokens thinned by a hand check.
+#'
+#' Listeners checked lemmas with one or two accepted tokens and said whether the child
+#' really said the word. With those rates, a lemma seen once stays with probability `p1`;
+#' a lemma seen twice keeps both tokens with probability `all2`, one with `any2 - all2`
+#' and none with `1 - any2`. Lemmas seen three or more times are taken as real. Chao1 runs
+#' on the expected numbers seen, once and twice, for the ticked and the off-form lemmas
+#' each with its own rates, and the off-form estimate is calibrated as in
+#' `calibrated_richness()`.
+#'
+#' @param K tokens so far per lemma
+#' @param group "on-form, parent: yes", "on-form, parent: no" or "off-form" per lemma
+#' @param rates matrix with rows "tick" and "off" and columns "p1", "any2", "all2"
+#' @return named vector as `calibrated_richness()`
+checked_richness <- function(K, group, rates) {
+  thin <- function(k, r) {
+    f1 <- sum(k == 1); f2 <- sum(k == 2)
+    seen <- sum(k >= 3) + r[["p1"]] * f1 + r[["any2"]] * f2
+    g1 <- r[["p1"]] * f1 + (r[["any2"]] - r[["all2"]]) * f2; g2 <- r[["all2"]] * f2
+    c(seen = seen, est = seen + g1 * max(g1 - 1, 0) / (2 * (g2 + 1)))
+  }
+  tick <- group == "on-form, parent: yes"; off <- group == "off-form"
+  t <- thin(K[tick], rates["tick", ]); o <- thin(K[off], rates["off", ])
+  f <- if (t[["est"]] > 0) sum(tick) / t[["est"]] else NA_real_
+  c(ticked = sum(tick), factor = f, off_seen = o[["seen"]], off_raw = o[["est"]], off = o[["est"]] * f)
+}

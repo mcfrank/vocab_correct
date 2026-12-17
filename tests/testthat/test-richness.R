@@ -34,3 +34,18 @@ test_that("calibrated_richness scales the off-form estimate by what the ticked l
   expect_true(is.na(calibrated_richness(c(0, 3), c("on-form, parent: yes", "off-form"))[["off"]]))
   expect_equal(calibrated_richness(c(1, 4), rep("on-form, parent: yes", 2), lambda = 0.1)[["off_raw"]], 0)   # no off-form lemmas
 })
+
+test_that("checked_richness thins singletons and doubletons by the hand-check rates", {
+  set.seed(4)
+  K <- c(stats::rpois(300, 0.7), stats::rpois(200, 0.7), rep(0, 50))
+  g <- rep(c("on-form, parent: yes", "off-form", "on-form, parent: no"), c(300, 200, 50))
+  one <- rbind(tick = c(p1 = 1, any2 = 1, all2 = 1), off = c(p1 = 1, any2 = 1, all2 = 1))
+  expect_equal(checked_richness(K, g, one), calibrated_richness(K, g))   # nothing thinned
+  # by hand: off-form counts 5, 1, 1, 2, 2 with p1 0.5, any2 0.8, all2 0.6
+  r <- rbind(tick = c(p1 = 1, any2 = 1, all2 = 1), off = c(p1 = 0.5, any2 = 0.8, all2 = 0.6))
+  e <- checked_richness(c(3, 1, 5, 1, 1, 2, 2), c("on-form, parent: yes", "on-form, parent: yes", rep("off-form", 5)), r)
+  seen <- 1 + 0.5 * 2 + 0.8 * 2; g1 <- 0.5 * 2 + 0.2 * 2; g2 <- 0.6 * 2
+  expect_equal(e[["off_seen"]], seen)
+  expect_equal(e[["off_raw"]], seen + g1 * (g1 - 1) / (2 * (g2 + 1)))
+  expect_equal(e[["factor"]], 2 / chao1(c(3, 1)))
+})

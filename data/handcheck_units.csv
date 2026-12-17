@@ -1,0 +1,13 @@
+score_group,lemma_group,lemma_tokens,units,any_a,all_a
+high,off,1,107,85,85
+high,off,2,43,43,34
+high,no,1,20,13,13
+high,no,2,9,8,3
+high,tick,1,40,34,34
+high,tick,2,20,20,17
+low,off,1,115,74,74
+low,off,2,35,28,18
+low,no,1,38,27,27
+low,no,2,22,18,10
+low,tick,1,33,18,18
+low,tick,2,25,25,19
