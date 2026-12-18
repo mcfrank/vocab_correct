@@ -92,6 +92,25 @@ merge_lexicon <- function(lexm, merges) {
 #'
 #' @param bv output of `load_babyview()`
 #' @param ids child ids to keep
+#' Drop CDI administrations with more than `cap` on-form lemmas ticked.
+#'
+#' @param bv output of `load_babyview()`
+#' @param lexm output of `prep_lexicon()`
+#' @param cap largest on-form count kept
+#' @param max_gap months after a child's last CDI (before the cap) that the fit uses
+#' @return list: `bv` with those administrations' answers removed from `cdi`, and `end_age`,
+#'   the last month to use per child, from all its CDIs (for `make_stan_data()`)
+cap_administrations <- function(bv, lexm, cap, max_gap = 1) {
+  ids <- sort(unique(bv$cdi$child_id))
+  end_age <- vapply(ids, function(id) max(bv$cdi$age_month[bv$cdi$child_id == id]) + max_gap, 0)
+  on <- bv$cdi$lemma %in% lexm$lemma[lexm$on_form]
+  s <- stats::aggregate(list(score = bv$cdi$produces[on]),
+                        list(child_id = bv$cdi$child_id[on], age_month = bv$cdi$age_month[on]), sum)
+  drop <- paste(s$child_id, s$age_month)[s$score > cap]
+  bv$cdi <- bv$cdi[!(paste(bv$cdi$child_id, bv$cdi$age_month) %in% drop), ]
+  list(bv = bv, end_age = end_age, dropped = length(drop))
+}
+
 subset_children <- function(bv, ids) {
   lapply(bv, function(d) d[d$child_id %in% ids, , drop = FALSE])
 }

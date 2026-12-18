@@ -215,11 +215,15 @@ lemma_data_of <- function(res, bv_dir) {
     if (!is.null(res$kids_file) && nzchar(res$kids_file)) {
       bv <- subset_children(bv, readLines(res$kids_file))
     }
+    end_age <- NULL
+    if (!is.null(res$max_score) && nzchar(res$max_score)) {             # the fit's CDI cap
+      cp <- cap_administrations(bv, lexm, as.numeric(res$max_score)); bv <- cp$bv; end_age <- cp$end_age
+    }
     mt <- utils::read.csv(file.path(bv_dir, "month_totals.csv"))
     other <- data.frame(child_id = mt$child_id, age_month = mt$age_month,
                         n_tokens = mt$n_other_lexicon)
     sd <- make_stan_data(lexm, bv$months, bv$cdi, bv$child_counts, bv$adult_counts, prior,
-                         other_months = other, min_age = min_age, null_max_age = null_max_age)
+                         other_months = other, min_age = min_age, null_max_age = null_max_age, end_age = end_age)
     st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, predictors = preds)
   }
   stopifnot(identical(st$off_keep, res$off_keep), st$I == res$dims$I)   # the fit's own data

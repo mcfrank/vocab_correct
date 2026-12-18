@@ -121,3 +121,17 @@ test_that("subset_children keeps the chosen children in every table", {
   expect_equal(nrow(s$months), 2)
   expect_equal(s$adult_counts$child_id, "c")
 })
+
+test_that("cap_administrations drops CDIs above the cap and keeps each child's last month", {
+  lexm <- data.frame(lemma = c("a", "b", "c", "x"), on_form = c(TRUE, TRUE, TRUE, FALSE))
+  cdi <- data.frame(child_id = rep(c("k1", "k2"), c(8, 4)),
+                    age_month = c(rep(c(18, 24), each = 4), rep(20, 4)),
+                    lemma = rep(c("a", "b", "c", "x"), 3),
+                    produces = c(1, 0, 0, 1,  1, 1, 1, 1,  1, 1, 0, 0))
+  bv <- list(cdi = cdi, months = data.frame(child_id = "k1", age_month = 18))
+  cp <- cap_administrations(bv, lexm, cap = 2)
+  expect_equal(cp$dropped, 1)                                   # k1 at 24 has 3 on-form
+  expect_equal(sort(unique(paste(cp$bv$cdi$child_id, cp$bv$cdi$age_month))), c("k1 18", "k2 20"))
+  expect_equal(cp$end_age, c(k1 = 25, k2 = 21))
+  expect_equal(cp$bv$months, bv$months)
+})

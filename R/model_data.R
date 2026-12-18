@@ -61,10 +61,13 @@ eb_adult_probs <- function(A, p_ref, pseudo = 1e4) {
 #'   When given, the list also carries what stan/vocab_rates.stan needs: token counts
 #'   (not just detection), other speakers' tokens on the time grid, and the infant null
 #'   (months up to `null_max_age`, when every child-labelled token is false).
+#' @param end_age optional, named by child id: last transcript month to use, in place of
+#'   `max_gap` months after the last CDI in `cdi` (to drop CDIs but keep their months)
 #' @return list with `stan` (the data list) and `info` (lexicon with bins, child ids, grids)
 make_stan_data <- function(lexm, months, cdi, child_counts, adult_counts, rho_prior,
                            min_age = 17, max_gap = 1, a0 = 18, bins_per_class = 30,
-                           other_months = NULL, null_max_age = 11, p0 = 1e-4, psi_shrink = 4) {
+                           other_months = NULL, null_max_age = 11, p0 = 1e-4, psi_shrink = 4,
+                           end_age = NULL) {
   lexm <- add_bins(lexm, bins_per_class)
   kids <- sort(unique(cdi$child_id))
   on <- which(lexm$on_form)
@@ -84,8 +87,9 @@ make_stan_data <- function(lexm, months, cdi, child_counts, adult_counts, rho_pr
 
   grids <- lapply(kids, function(id) {
     ad <- sort(unique(cdi$age_month[cdi$child_id == id]))
+    end <- if (is.null(end_age)) max(ad) + max_gap else end_age[[id]]
     mo <- months[months$child_id == id & months$age_month >= min_age &
-                   months$age_month <= max(ad) + max_gap & months$n_tokens > 0, ]
+                   months$age_month <= end & months$n_tokens > 0, ]
     ages <- sort(unique(c(ad, mo$age_month)))
     M <- mo$n_tokens[match(ages, mo$age_month)]
     M[is.na(M)] <- 0
