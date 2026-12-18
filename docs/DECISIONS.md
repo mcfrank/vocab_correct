@@ -1843,6 +1843,16 @@ rebuild without `--estimate-birth` and refit.
         little; the predictor fit's 1.5 to 3 times higher table is the predictors, the
         other mode, or both. `tau_off` 3.37 here against 1.89 with predictors: the
         predictors take up a good part of the word-to-word spread.
+      - Hold-out months (`scripts/18_holdout_months.R`; observed over model,
+        off-form lemmas with 2+ tokens, months 12-14 / 15-16 / 17-19 / 20-22): baseline
+        1.55 / 1.17 / 1.26 / 1.64 (model too few), with predictors 0.71 / 0.53 / 0.67 /
+        1.12 (model too many; off-form tokens 0.39 / 0.36 / 0.43 / 0.87). tb18 was
+        1.54 / 1.17 / 1.26 / 1.64. The truth sits between the two fits.
+      - `scripts/26_compare_tables.R`, `figs/compare_tables_single.png`: the three
+        model tables against the hand-check-thinned richness and the 2+ token count.
+        Baseline: below the tokens at 109 and 227 ticked (about 0.4 and 0.56 times),
+        on them at 379 and 498, 1.4 times above at 578. Predictors: on the tokens at
+        109, 1.2 to 1.9 times above from 227 up.
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo
