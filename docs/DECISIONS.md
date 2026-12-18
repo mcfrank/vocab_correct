@@ -1956,6 +1956,28 @@ rebuild without `--estimate-birth` and refit.
       off-form counts grow exponentially in ability), not the miss model.
     - Figure: `figs/admin_lollipops_tb23.png`, constant and fading side by side; the
       table goes onto the ticked scale through the smoothed miss share.
+  - **How wrong is the top? Types given tokens (2026-12-18; Mike: we have no ground truth
+    at the top, so test what the data can test; drafted with Claude Opus 5.5).** The
+    model's extra lemmas at the top are lemmas known but not yet recorded. That implies
+    how many distinct lemmas a child's tokens should cover. `scripts/18_holdout_months.R`
+    now also scales each child-stretch's token volume so the model expects exactly the
+    tokens observed (both streams are linear in it), and reports the expected lemmas with
+    2+ tokens (`types2_given`; `results/holdout_months_given_{base3,fade}.csv`).
+    - Off-form, observed / expected given the tokens: 1.47-1.70 at 17-26 months for the
+      baseline, 1.36-1.62 for the fading fit (1.4-1.8 in the held-out 12-16). On-form
+      1.15-1.18 baseline, 1.00-1.04 fading. The children's tokens are spread over MORE
+      distinct off-form lemmas than the model expects, at every age with usable data.
+    - Not usable: 27 months and up, where 91-95% of the expected tokens are false tokens.
+      The false-token age slope is extrapolated past the fitted months (mostly after the
+      last CDI), expecting ~1,000,000 false tokens against 275,000 observed.
+    - Caveats: plug-in point values (a plug-in undercounts hard lemmas; about 20% low in a
+      simulated fit, less than the gap here); the test mixes vocabulary size with how
+      clumped real tokens are (the overdispersion), and with the false-token share
+      (40-50% of off-form tokens at 17-26 months).
+    - Reading: the transcripts do not say the model's vocabulary is too big; where they
+      can see, they push it up. What they cannot see is lemmas too rare to show up in the
+      recordings, and that tail is what makes the top. Any constraint on it has to come
+      from outside the transcripts (Mike: later-life vocabulary estimates).
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo
