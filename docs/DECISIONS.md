@@ -2094,3 +2094,23 @@ measures, not items, and do not transfer to this model.
   let, come ...): are these the words you expect to be missing from the form?
 - Whether CHILDES frequencies are the right reference for BabyView, whose lemmas come
   from a different transcription and lemmatisation pipeline.
+
+## 2026-12-18 — How idiosyncratic are homes' word distributions? (Tarun's suggestion)
+
+- `scripts/29_home_divergence.R` -> `results/home_divergence.csv`, `figs/home_divergence.png`.
+  Adult (FEM/MAL) lexicon tokens per home, pooled over the recording window (export v6;
+  34 homes, 5,376 lemmas, 7.2M tokens), against one shared distribution (leave-one-home-out
+  shares). Aggregates over homes only.
+- Homes hear 0.60-0.96 (median 0.80) of the distinct lemmas a shared distribution predicts;
+  bigger homes come closer (cor of log tokens with the ratio 0.62).
+- Two one-parameter departures per frequency band: gamma-varying home rates (negative
+  binomial, shape k) beats "absent in a fraction a of homes" (zero-inflated) in every band,
+  by a lot in the frequent bands. Zeros keep falling with expected count instead of
+  levelling off, so the data look like graded home rates, not words missing from homes.
+  k = 1.9 / 0.77 / 0.42 / 0.21 for 100+ / 10-100 / 1-10 / <1 per million: rarer words vary
+  more across homes (sd of log rate 0.8 / 1.6 / 2.6 / 5.0; share of homes under a tenth of
+  the shared rate 2% / 15% / 29% / 49%). The <1 band has almost no cells with expected count
+  above 2, so its k is weakly identified.
+- Pooled counts cannot separate stable home differences from bursts (a topic that comes up
+  in a few sessions). The small homes' larger deficit fits bursts. Separating them needs
+  adult counts by month (a re-export on ccn2).
