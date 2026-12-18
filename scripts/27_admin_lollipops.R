@@ -54,7 +54,8 @@ for (k in seq_len(nrow(fits))) {
   bv <- subset_children(bv, kids)                                     # every CDI, capped or not
   tk <- tokens_at_cdis(bv, lexm)
   tabm <- unclass(res$table)[, sprintf("off_tab[%d]", seq_along(res$scores)), drop = FALSE]
-  tab <- data.frame(on = res$scores, th = st$th_score, off = apply(tabm, 2, stats::median))
+  tab <- data.frame(on = res$scores, th = st$th_score, off = apply(tabm, 2, stats::median),
+                    lo = apply(tabm, 2, stats::quantile, 0.05), hi = apply(tabm, 2, stats::quantile, 0.95))
   sc <- as.data.frame(res$scalars); e0 <- sc$median[sc$variable == "e0"]; e1 <- sc$median[sc$variable == "e1"]
   tab$on_ticked <- (1 - e1) * tab$on + e0 * (st$J - tab$on)   # expected ticks at that many known
   off_of <- function(th) {                     # log count linear in ability between and beyond
@@ -89,30 +90,32 @@ long <- do.call(rbind, lapply(names(MARK), function(v) data.frame(d[c("child", "
 long$mark <- factor(long$mark, MARK)
 stalk <- do.call(rbind, lapply(split(long, paste(long$fit, long$child, long$age)), function(x)
   data.frame(fit = x$fit[1], on = x$on[1], lo = min(x$y), hi = max(x$y))))
-tab$total <- tab$on_ticked + tab$off
+tab$total <- tab$on_ticked + tab$off; tab$total_lo <- tab$on_ticked + tab$lo; tab$total_hi <- tab$on_ticked + tab$hi
 outside$total <- outside$on + outside$off
 
+REF <- c("Speechome child (word births, to 19 months)" = "#1B9E77", "Mayor & Plunkett (raw 50 / 300 / 630)" = "#7570B3")
 fig <- ggplot() +
-  geom_abline(slope = 1, intercept = 0, colour = "grey75", linewidth = 0.4) +
+  geom_abline(slope = 1, intercept = 0, colour = "grey55", linewidth = 0.4, linetype = "dashed") +
+  geom_ribbon(data = tab, aes(on_ticked, ymin = total_lo, ymax = total_hi), fill = "grey70", alpha = 0.35) +
+  geom_line(data = tab, aes(on_ticked, total), colour = "grey35", linewidth = 0.8) +
   geom_segment(data = stalk, aes(on, lo, xend = on, yend = hi), colour = "grey60", alpha = 0.45, linewidth = 0.4) +
-  geom_point(data = long, aes(on, y, colour = mark, shape = left_out), size = 1.8, alpha = 0.5) +
-  geom_line(data = tab, aes(on_ticked, total), colour = "#08306B", linewidth = 0.9, alpha = 0.8) +
-  geom_line(data = outside, aes(on, total, linetype = src), colour = "black", linewidth = 0.5) +
-  geom_point(data = outside, aes(on, total), colour = "black", size = 2.2) +
+  geom_point(data = long, aes(on, y, colour = mark, shape = left_out), size = 1.8, alpha = 0.6) +
+  lapply(names(REF), function(r) geom_line(data = outside[outside$src == r, ], aes(on, total), colour = REF[[r]], linewidth = 0.6)) +
+  geom_point(data = outside, aes(on, total, fill = src), shape = 21, colour = "white", size = 2.8, stroke = 0.6) +
   facet_wrap(~fit) +
   scale_colour_manual(values = stats::setNames(c("grey40", "#D95F02", "#2171B5"), MARK), name = "At each CDI (one stalk each)") +
   scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 1), labels = c(`FALSE` = "in the fit", `TRUE` = "left out of the fit"),
                      name = "CDI", drop = TRUE, guide = if (any(d$left_out)) "legend" else "none") +
-  scale_linetype_manual(values = c(2, 1), name = "Outside checks (dark): on-form + off-form") +
+  scale_fill_manual(values = REF, name = "Outside checks: on-form + off-form") +
   coord_cartesian(xlim = c(0, 650), ylim = c(0, 3200)) +
   labs(title = "Total lemmas at each CDI: checklist, transcripts and model, single-child homes",
-       subtitle = paste0("Grey line: y = x (checklist only). Dark blue line: the fit's table (ticked + off-form), lemmas known put on the ticked scale\n",
-                         "with the fit's miss and false-alarm rates. Model points use the child's fitted ability only, not its tokens."),
+       subtitle = paste0("Dashed: y = x (checklist only). Grey line and band: the fit's table (ticked + off-form; posterior median and 90% interval),\n",
+                         "lemmas known put on the ticked scale with the fit's miss and false-alarm rates. Model points use each child's fitted ability only."),
        x = "On-form lemmas ticked at the CDI", y = "Total lemmas (on-form ticked + off-form)",
        caption = "Real children, no labels. Drafted with Claude Opus 5.5; not yet reviewed by a human.") +
   theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank(), legend.position = "bottom", legend.box = "vertical")
 dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
-fig <- fig + guides(colour = guide_legend(nrow = 3), linetype = guide_legend(nrow = 2))
+fig <- fig + guides(colour = guide_legend(nrow = 3, override.aes = list(alpha = 1, size = 2.5)), fill = guide_legend(nrow = 2))
 ggsave(out, fig, width = 7 + 4.5 * length(lv), height = 8, dpi = 130)
 cat("wrote", out, "\n")
 # pooled read-out: model over richness where both exist, by ticked band
