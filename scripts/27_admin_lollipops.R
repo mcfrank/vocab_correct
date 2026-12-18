@@ -79,29 +79,36 @@ outside <- rbind(data.frame(on = sp$on_form, off = sp$off_form, src = "Speechome
                  data.frame(on = c(48, 289, 592), off = c(6, 186, 1216), src = "Mayor & Plunkett (raw 50 / 300 / 630)"))
 outside <- merge(outside, data.frame(fit = factor(lv, lv)))
 
-MARK <- c(heard2 = "Tokens: off-form lemmas with 2+ tokens so far",
-          richness = "Tokens: richness, hand-check thinned",
-          model = "Model: child's ability through the table")
-long <- do.call(rbind, lapply(names(MARK), function(v) data.frame(d[c("child", "age", "on", "fit", "left_out")], y = d[[v]], mark = MARK[[v]])))
-long <- long[!is.na(long$y), ]; long$mark <- factor(long$mark, MARK)
+# y is total lemmas: the ticked count, plus off-form lemmas from the transcripts or the model
+MARK <- c(ticked = "Checklist: on-form lemmas ticked",
+          observed = "+ off-form lemmas with 2+ tokens so far",
+          model = "+ off-form lemmas the model imputes")
+d$ticked <- d$on; d$observed <- d$on + d$heard2; d$model_total <- d$on + d$model
+src <- c(ticked = "ticked", observed = "observed", model = "model_total")
+long <- do.call(rbind, lapply(names(MARK), function(v) data.frame(d[c("child", "age", "on", "fit", "left_out")], y = d[[src[[v]]]], mark = MARK[[v]])))
+long$mark <- factor(long$mark, MARK)
 stalk <- do.call(rbind, lapply(split(long, paste(long$fit, long$child, long$age)), function(x)
   data.frame(fit = x$fit[1], on = x$on[1], lo = min(x$y), hi = max(x$y))))
+tab$total <- tab$on_ticked + tab$off
+outside$total <- outside$on + outside$off
 
 fig <- ggplot() +
+  geom_abline(slope = 1, intercept = 0, colour = "grey75", linewidth = 0.4) +
   geom_segment(data = stalk, aes(on, lo, xend = on, yend = hi), colour = "grey60", alpha = 0.45, linewidth = 0.4) +
-  geom_point(data = long, aes(on, y, colour = mark, shape = left_out), size = 1.7, alpha = 0.45) +
-  geom_line(data = tab, aes(on_ticked, off), colour = "#08306B", linewidth = 0.9, alpha = 0.8) +
-  geom_line(data = outside, aes(on, off, linetype = src), colour = "black", linewidth = 0.5) +
-  geom_point(data = outside, aes(on, off), colour = "black", size = 2.2) +
+  geom_point(data = long, aes(on, y, colour = mark, shape = left_out), size = 1.8, alpha = 0.5) +
+  geom_line(data = tab, aes(on_ticked, total), colour = "#08306B", linewidth = 0.9, alpha = 0.8) +
+  geom_line(data = outside, aes(on, total, linetype = src), colour = "black", linewidth = 0.5) +
+  geom_point(data = outside, aes(on, total), colour = "black", size = 2.2) +
   facet_wrap(~fit) +
   scale_colour_manual(values = stats::setNames(c("grey40", "#D95F02", "#2171B5"), MARK), name = "At each CDI (one stalk each)") +
   scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 1), labels = c(`FALSE` = "in the fit", `TRUE` = "left out of the fit"),
                      name = "CDI", drop = TRUE, guide = if (any(d$left_out)) "legend" else "none") +
-  scale_linetype_manual(values = c(2, 1), name = "Outside checks (dark)") +
-  coord_cartesian(xlim = c(0, 650), ylim = c(0, 3000)) +
-  labs(title = "Off-form lemmas at each CDI: checklist, transcripts and model, single-child homes",
-       subtitle = "Dark blue line: the fit's table, on-form lemmas known put on the ticked scale with the fit's miss and false-alarm rates.\nModel points use the child's fitted ability only, not its tokens.",
-       x = "On-form lemmas ticked at the CDI", y = "Off-form lemmas",
+  scale_linetype_manual(values = c(2, 1), name = "Outside checks (dark): on-form + off-form") +
+  coord_cartesian(xlim = c(0, 650), ylim = c(0, 3200)) +
+  labs(title = "Total lemmas at each CDI: checklist, transcripts and model, single-child homes",
+       subtitle = paste0("Grey line: y = x (checklist only). Dark blue line: the fit's table (ticked + off-form), lemmas known put on the ticked scale\n",
+                         "with the fit's miss and false-alarm rates. Model points use the child's fitted ability only, not its tokens."),
+       x = "On-form lemmas ticked at the CDI", y = "Total lemmas (on-form ticked + off-form)",
        caption = "Real children, no labels. Drafted with Claude Opus 5.5; not yet reviewed by a human.") +
   theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank(), legend.position = "bottom", legend.box = "vertical")
 dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
