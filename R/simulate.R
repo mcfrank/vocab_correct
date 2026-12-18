@@ -158,6 +158,7 @@ sim_params_rates <- function() {
     alpha_f = Inf,                          # gamma shape of the false-token spread (Inf: Poisson)
     infant_real = TRUE,                     # FALSE: no real tokens in the infant months
     e0 = 0.01, e1 = 0.05, adult_sd = 0.7, p0 = 1e-4,
+    rho = 0,                                # CDI misses e1 exp(-rho x months since onset)
     g_aoa = 0,                              # off-form difficulty per unit of lexm$x_aoa (if present)
     g_off = numeric(0),                     # named: off-form difficulty per unit of those columns of lexm
     m_miss = c(0, 0, 0, 0),                 # persistent CDI miss rate of a typical parent, by class
@@ -220,7 +221,12 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
     for (a in seq_len(nrow(ad))) {
       on <- if (ad$form[a] == "WG") lexm$on_wg else lexm$on_form
       z <- known_at(ad$age_month[a])[on]
-      y <- ifelse(z, stats::runif(sum(on)) > par$e1, stats::runif(sum(on)) < par$e0)
+      miss <- par$e1
+      if (isTRUE(par$rho > 0)) {               # months since onset of each known lemma
+        onset <- par$a0 * exp((delta[on] + s_w[on] * e[on] - xi) / kappa) - 0.5
+        miss <- par$e1 * exp(-par$rho * pmax(ad$age_month[a] - onset, 0))
+      }
+      y <- ifelse(z, stats::runif(sum(on)) > miss, stats::runif(sum(on)) < par$e0)
       y[missed[on]] <- FALSE
       cdi_out[[length(cdi_out) + 1]] <- data.frame(
         child_id = id, age_month = ad$age_month[a], lemma = lexm$lemma[on],

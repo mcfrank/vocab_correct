@@ -101,6 +101,12 @@ make_stan_data <- function(lexm, months, cdi, child_counts, adult_counts, rho_pr
   D_on <- matrix(0L, I, J); pA_on <- matrix(0, I, J)
   blank <- function() lapply(seq_len(I), function(i) matrix(0, J, Gmax + 1))
   yk1 <- blank(); yk0 <- blank(); yu1 <- blank(); yu0 <- blank()
+  # the same answers kept per CDI, for misses that fade with time since onset: ticked and
+  # unticked (lemma x CDI), and per CDI x first-known grid point, whether the lemma is
+  # known by then (kp) and the months from that grid point to the CDI (dm)
+  Cmax <- max(1L, vapply(grids, function(g) length(g$admin_ages), 0L))
+  tk <- tu <- lapply(seq_len(I), function(i) matrix(0, J, Cmax))
+  kp <- dm <- lapply(seq_len(I), function(i) matrix(0, Cmax, Gmax + 1))
   nz <- spA_z <- matrix(0, I, B)
   i1 <- b1 <- integer(0); pA1 <- numeric(0)
   rates <- !is.null(other_months)
@@ -144,11 +150,15 @@ make_stan_data <- function(lexm, months, cdi, child_counts, adult_counts, rho_pr
 
     # CDI answers against each candidate first-known grid point.
     cd <- cdi[cdi$child_id == id, ]
-    for (a in g$admin_ages) {
+    for (ci in seq_along(g$admin_ages)) {
+      a <- g$admin_ages[ci]
       ca <- cd[cd$age_month == a, ]
       y <- ca$produces[match(lexm$lemma[on], ca$lemma)]   # NA = not asked on this form
       asked <- !is.na(y)
       ga <- match(a, g$ages)
+      tk[[i]][asked, ci] <- y[asked]; tu[[i]][asked, ci] <- 1 - y[asked]
+      kk <- seq_len(ga)
+      kp[[i]][ci, kk] <- 1; dm[[i]][ci, kk] <- a - g$ages[kk]
       for (k in seq_len(G + 1)) {
         known <- ga >= k                                  # first known at k <= admin
         if (known) {
@@ -175,6 +185,7 @@ make_stan_data <- function(lexm, months, cdi, child_counts, adult_counts, rho_pr
     I = I, Gmax = Gmax, G = Gn, age = age, M = M, a0 = a0, C = length(CLASSES),
     J = J, delta_on = lexm$delta[on], lp_on = lexm$lp[on], cls_on = lexm$cls[on],
     D_on = D_on, pA_on = pA_on, yk1 = yk1, yk0 = yk0, yu1 = yu1, yu0 = yu0,
+    Cmax = Cmax, tk = tk, tu = tu, kp = kp, dm = dm,
     B = B, lp_bin = bin_lp, cls_bin = bin_cls, n_bin = bin_n,
     nz = nz, spA_z = spA_z,
     N1 = length(i1), i1 = i1, b1 = b1, pA1 = pA1,

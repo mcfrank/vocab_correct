@@ -43,6 +43,9 @@
 # LEMMA_F1_PRIOR ("0.3,0.5") is the prior of f1, the change of the log false-token rate per 6
 # months of age; "0,0.02" holds the rate flat across age.
 # LEMMA_KIDS (real data): a file with one child id per line; only those children are fitted.
+# LEMMA_FADE=1 (vocab_lemma_conv): a CDI miss rate e1 exp(-rho d), d months since the lemma
+# was first known (grid points), rho estimated; 0 is a constant miss rate. LEMMA_SIM_E1 and
+# LEMMA_SIM_RHO set the simulated values (0.05 and 0).
 # LEMMA_MAX_SCORE (real data): CDI administrations with more on-form lemmas ticked than this
 # are dropped; each child keeps the transcript months it had (the ceiling test).
 # LEMMA_CHILD_N (real data; default "n") names the columns of child_lemma_counts.csv summed
@@ -89,6 +92,7 @@ if (nzchar(Sys.getenv("LEMMA_PREDICTORS"))) {
   stopifnot(preds %in% PREDICTORS)
 }
 g_off_sd <- as.numeric(Sys.getenv("LEMMA_G_OFF_SD", "3"))
+fade <- as.integer(Sys.getenv("LEMMA_FADE", "0"))   # vocab_lemma_conv: misses fade with months since onset
 cat("difficulty predictors:", if (is.null(preds)) "none" else preds, " prior sd:", g_off_sd, "\n")
 truth <- NULL
 if (what == "sim") {
@@ -112,6 +116,9 @@ if (what == "sim") {
     par$sd_m <- as.numeric(Sys.getenv("LEMMA_SIM_MISS_SD", "0.7"))
     cat("simulated persistent miss rate by class:", par$m_miss, " parent sd:", par$sd_m, "\n")
   }
+  if (nzchar(Sys.getenv("LEMMA_SIM_E1"))) par$e1 <- as.numeric(Sys.getenv("LEMMA_SIM_E1"))
+  if (nzchar(Sys.getenv("LEMMA_SIM_RHO"))) par$rho <- as.numeric(Sys.getenv("LEMMA_SIM_RHO"))
+  cat("simulated CDI misses:", par$e1, "at onset, falling by", par$rho, "per month (log)\n")
   cat("simulated gamma shapes: real tokens", par$alpha, " false tokens", par$alpha_f, "\n")
   sim <- simulate_rates(load_design_rates(bv_dir), lexm, par, seed = seed,
                         null_max_age = null_max_age)
@@ -119,7 +126,7 @@ if (what == "sim") {
                        other_months = sim$other_months, min_age = min_age,
                        null_max_age = null_max_age)
   st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, ratings = ratings, predictors = preds,
-                        g_off_sd = g_off_sd)
+                        g_off_sd = g_off_sd, fade = fade)
   if (Sys.getenv("LEMMA_TRUE_PA") == "1") {
     st <- use_true_pA(st, sd, sim$truth$pA)
     cat("using the true adult word probabilities\n")
@@ -151,7 +158,7 @@ if (what == "sim") {
   sd <- make_stan_data(lexm, bv$months, bv$cdi, bv$child_counts, bv$adult_counts, prior,
                        other_months = other, min_age = min_age, null_max_age = null_max_age, end_age = end_age)
   st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, ratings = ratings, predictors = preds,
-                        g_off_sd = g_off_sd)
+                        g_off_sd = g_off_sd, fade = fade)
 }
 cat("grid months per child: median", stats::median(st$G), " max", st$Gmax,
     " children with infant months:", sum(st$N0 > 0), "\n")
@@ -186,7 +193,7 @@ if (nzchar(reuse)) {
                       model = model)
 }
 res <- c(summarise_lemma(fit), list(
-  tag = tag, kids_file = Sys.getenv("LEMMA_KIDS"), max_score = Sys.getenv("LEMMA_MAX_SCORE"), merges_file = Sys.getenv("LEMMA_MERGES"), min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), predictors_file = Sys.getenv("LEMMA_PREDICTORS"), predictors = preds, g_off_sd = g_off_sd, g_prior = st$g_prior, tau_prior = st$tau_prior, f1_prior = st$f1_prior,
+  tag = tag, kids_file = Sys.getenv("LEMMA_KIDS"), max_score = Sys.getenv("LEMMA_MAX_SCORE"), merges_file = Sys.getenv("LEMMA_MERGES"), min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), predictors_file = Sys.getenv("LEMMA_PREDICTORS"), predictors = preds, g_off_sd = g_off_sd, fade = fade, g_prior = st$g_prior, tau_prior = st$tau_prior, f1_prior = st$f1_prior,
   reused_chains = reuse, child_n = child_n, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,

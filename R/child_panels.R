@@ -12,7 +12,8 @@ lemma_pars <- function(x) {
              psi_on = "psi_raw_on", psi_off = "psi_raw_off"), vec),
     as.list(x[c("tau_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
                 "alpha_r", "e0", "e1")]),
-    list(g_aoa = if ("g_aoa" %in% names(x)) x[["g_aoa"]] else 0, g_off = vec("g_off")))
+    list(g_aoa = if ("g_aoa" %in% names(x)) x[["g_aoa"]] else 0, g_off = vec("g_off"),
+         rho = if ("rho" %in% names(x)) x[["rho"]] else 0))
 }
 
 #' Point values of the parameters, from the summary of a fit.
@@ -108,8 +109,16 @@ child_lemma_table <- function(st, p, i, k = NULL, thin_from = 100) {
   no <- st$yk0[[i]][, seq_len(g), drop = FALSE] - st$yk0[[i]][, 2:g1, drop = FALSE]
   admins <- which(colSums(yes + no) > 0)
   if (is.null(k)) k <- max(admins)
-  ll_cdi <- (st$yk1[[i]] * log1p(-p$e1) + st$yk0[[i]] * log(p$e1) +
-               st$yu1[[i]] * log(p$e0) + st$yu0[[i]] * log1p(-p$e0))[, seq_len(g1), drop = FALSE]
+  rho <- if (is.null(p$rho) || !length(p$rho)) 0 else p$rho
+  if (rho == 0 || is.null(st$tk)) {
+    ll_cdi <- (st$yk1[[i]] * log1p(-p$e1) + st$yk0[[i]] * log(p$e1) +
+                 st$yu1[[i]] * log(p$e0) + st$yu0[[i]] * log1p(-p$e0))[, seq_len(g1), drop = FALSE]
+  } else {                                     # misses fade with months since onset
+    K1 <- st$kp[[i]][, seq_len(g1), drop = FALSE]
+    Mi <- p$e1 * exp(-rho * st$dm[[i]][, seq_len(g1), drop = FALSE])
+    ll_cdi <- st$tk[[i]] %*% (K1 * log1p(-Mi) + (1 - K1) * log(p$e0)) +
+      st$tu[[i]] %*% (K1 * log(Mi) + (1 - K1) * log1p(-p$e0))
+  }
 
   K_off <- integer(st$W)
   if (st$pe[i] >= st$ps[i]) {

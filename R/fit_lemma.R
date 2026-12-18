@@ -77,14 +77,15 @@ sample_by_rank <- function(p, n = NULL) {
 #'   further predictors of off-form difficulty (`add_predictors()`); NULL: none. Read by
 #'   stan/vocab_lemma_conv.stan only.
 #' @param g_off_sd sd of the normal(0, .) prior of their coefficients
+#' @param fade 1: CDI misses fade with months since onset (stan/vocab_lemma_conv.stan only)
 make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL, n_on = NULL,
-                            ratings = NULL, predictors = NULL, g_off_sd = 3) {
+                            ratings = NULL, predictors = NULL, g_off_sd = 3, fade = 0) {
   st <- sd$stan
   keep_on <- sample_by_rank(-st$delta_on, n_on)
   scores <- scores * length(keep_on) / st$J
   for (v in c("delta_on", "cls_on")) st[[v]] <- st[[v]][keep_on]
   for (v in c("K_on", "pA_on", "K0_on")) st[[v]] <- st[[v]][, keep_on, drop = FALSE]
-  for (v in c("yk1", "yk0", "yu1", "yu0")) {
+  for (v in c("yk1", "yk0", "yu1", "yu0", "tk", "tu")) {
     st[[v]] <- lapply(st[[v]], function(m) m[keep_on, , drop = FALSE])
   }
   st$J <- length(keep_on)
@@ -99,12 +100,12 @@ make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL, n_o
   starts <- function(l) ends(l) - lengths(l) + 1L
   pos_on <- lapply(seq_len(I), function(i) which(st$K_on[i, ] > 0))
   keep <- c("I", "Gmax", "G", "age", "N", "a0", "C", "J", "delta_on", "cls_on", "K_on",
-            "pA_on", "yk1", "yk0", "yu1", "yu0", "N0", "age0", "K0_on", "p0")
+            "pA_on", "yk1", "yk0", "yu1", "yu0", "Cmax", "tk", "tu", "kp", "dm", "N0", "age0", "K0_on", "p0")
   c(st[keep], list(
     W = W, cls_off = lx$cls[keep_off], rar_off = (st$lp0 - lx$lp)[keep_off],
     x_off = if (is.null(ratings)) rep(0, W) else
       aoa_feature(sd$info$lexm, ratings)[!sd$info$lexm$on_form][keep_off],
-    P = length(predictors), g_off_sd = g_off_sd,
+    P = length(predictors), g_off_sd = g_off_sd, fade = as.integer(fade),
     X_off = matrix(as.numeric(unlist(lx[keep_off, predictors])), W, length(predictors),
                    dimnames = list(NULL, predictors)),
     pA_off = by_child(st$po_pA),
@@ -171,6 +172,9 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
   }
   if (model %in% c("vocab_lemma_conv", "vocab_lemma_miss")) init$g_aoa <- 3 + abs(j(1))
   if (model == "vocab_lemma_conv" && !is.null(st$P) && st$P > 0) init$g_off <- array(j(st$P), dim = st$P)
+  if (model == "vocab_lemma_conv" && isTRUE(st$fade == 1)) {
+    init$rho_par <- array(0.2, dim = 1); init$e1 <- 0.15
+  }
   if (model == "vocab_lemma_miss") {
     init$mu_m <- -2 + j(st$C)
     init$sigma_m <- 0.5
@@ -179,7 +183,7 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
   init
 }
 
-LEMMA_SCALARS <- c("tau_off", "g_aoa", "g_off", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
+LEMMA_SCALARS <- c("tau_off", "g_aoa", "g_off", "rho", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
                    "alpha_r", "cv_f", "cv_r", "e0", "e1", "m", "sigma_m", "a_off", "beta_off",
                    "h_raw", "c_raw")
 

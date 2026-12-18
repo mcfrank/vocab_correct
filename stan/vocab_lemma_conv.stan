@@ -75,10 +75,14 @@ data {
   array[J] int<lower=1, upper=C> cls_on;
   array[I, J] int<lower=0> K_on;         // child-labelled tokens in the window
   matrix<lower=0>[I, J] pA_on;
-  array[I] matrix[J, Gmax + 1] yk1;
-  array[I] matrix[J, Gmax + 1] yk0;
-  array[I] matrix[J, Gmax + 1] yu1;
-  array[I] matrix[J, Gmax + 1] yu0;
+  // CDI answers: ticked and unticked (lemma x CDI, zero where not asked or padding), and
+  // per CDI x first-known grid point, known by the CDI (kp) and months since (dm)
+  int<lower=1> Cmax;
+  array[I] matrix[J, Cmax] tk;
+  array[I] matrix[J, Cmax] tu;
+  array[I] matrix[Cmax, Gmax + 1] kp;
+  array[I] matrix[Cmax, Gmax + 1] dm;
+  int<lower=0, upper=1> fade;            // 1: misses fade with months since onset
 
   int<lower=1> W;                        // off-form lemmas
   array[W] int<lower=1, upper=C> cls_off;
@@ -154,7 +158,6 @@ transformed data {
   array[I] vector[J] lpAn;
   array[I] vector[J] K0n;
   array[I] vector[J] zn;                 // 1 where the on-form pair has no token
-  array[I] matrix[J * (Gmax + 1), 4] Yc; // CDI answer counts, one column per error term
   matrix[J, Gmax] DON = rep_matrix(delta_on, Gmax);
   // infant-month counts 0..Kt-1 (jv), their log factorials (lfac), and how many
   // (child, lemma) cells have each count (n0)
@@ -263,8 +266,6 @@ transformed data {
     zmask[i] = rep_vector(0, W);
     for (n in zs[i]:ze[i]) zmask[i][z_lem[n]] = 1;
     for (j in 1:J) zn[i][j] = K_on[i, j] == 0;
-    Yc[i] = append_col(append_col(to_vector(yk1[i]), to_vector(yk0[i])),
-                       append_col(to_vector(yu1[i]), to_vector(yu0[i])));
     if (N0[i] > 0) {
       for (j in 1:J) n0[K0_on[i, j] + 1] += 1;
       for (w in 1:W) n0[K0_off[i, w] + 1] += 1;
@@ -297,7 +298,8 @@ parameters {
   real<lower=0.001> cv_r;                // spread of children's taste for a word (sd of gr)
   array[1 - fix_f] real<lower=0.001> cv_f;   // spread of the false tokens (sd of gf)
   real<lower=0, upper=0.5> e0;
-  real<lower=0, upper=0.5> e1;
+  real<lower=0, upper=0.5> e1;           // CDI miss rate (at onset, when misses fade)
+  array[fade] real<lower=0> rho_par;     // fall of the miss rate per month since onset
 }
 
 transformed parameters {
@@ -306,6 +308,8 @@ transformed parameters {
   real<lower=0> alpha_f = 1e6;
   if (fix_s == 0) s_off = s_par[1];
   if (fix_f == 0) alpha_f = inv_square(cv_f[1]);
+  real<lower=0> rho = 0;
+  if (fade == 1) rho = rho_par[1];
 }
 
 model {
@@ -315,7 +319,6 @@ model {
   vector[J] ef_on = exp(Xh_on * h_raw + sigma_psi * psi_raw_on);
   vector[W] lc_off = lp0 + Xc_off * c_raw;
   vector[J] lc_on = lp0 + Xc_on * c_raw;
-  vector[4] le = [log1m(e1), log(e1), log(e0), log1m(e0)]';
   // log negative-binomial coefficients of the infant-month counts:
   // gamma(alpha_f + n) / (gamma(alpha_f) n!), n = 0..Kt-1
   vector[Kt] LF = lgamma(alpha_f + jv) - lgamma(alpha_f) - lfac;
@@ -345,7 +348,12 @@ model {
   cv_r ~ normal(0, 1.5);
   cv_f ~ normal(0, 1.5);
   e0 ~ beta(1, 30);
-  e1 ~ beta(2, 30);
+  if (fade == 1) {
+    e1 ~ beta(2, 8);
+    rho_par ~ normal(0, 0.5);
+  } else {
+    e1 ~ beta(2, 30);
+  }
 
   target += dot_product(n0, LF);         // infant null: coefficients of every cell
   for (i in 1:I) {
@@ -393,8 +401,12 @@ model {
       vector[J] cwn = exp(lc_on + b * lpAn[i]);
       matrix[J, g1] Fn = inv_logit(onesJ * th' - DON[ : , 1:g]);
       // log onset probability + CDI answers
+      matrix[Cmax, g1] K1 = kp[i][ : , 1:g1];
+      matrix[Cmax, g1] Mi = e1 * exp(-rho * dm[i][ : , 1:g1]);
+      matrix[Cmax, g1] A1 = K1 .* log1m(Mi) + (1 - K1) * log(e0);
+      matrix[Cmax, g1] A0 = K1 .* log(Mi) + (1 - K1) * log1m(e0);
       matrix[J, g1] B = log(Fn * Dq[1:g, 1:g1] + onesJ * last[g, 1:g1] + 1e-12)
-                        + to_matrix(Yc[i][1:(J * g1)] * le, J, g1);
+                        + tk[i] * A1 + tu[i] * A0;
       // log onset probability + CDI answers + log P(no real token | onset)
       matrix[J, g1] M0 = B - alpha_r * log1p((cwn / alpha_r) * R');
       vector[J] mr0 = M0[ : , 1];

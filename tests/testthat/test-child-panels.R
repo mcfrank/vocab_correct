@@ -109,3 +109,11 @@ test_that("lemma_rows adds the predictors' effect to off-form difficulty only", 
                c(rep(0, st$J), 2 * st2$X_off[, "a"] - 3 * st2$X_off[, "b"]), ignore_attr = TRUE)
   expect_equal(lemma_pars(c(x, "g_off[1]" = 2, "g_off[2]" = -3))$g_off, c(2, -3))
 })
+
+test_that("fading misses: rho near zero gives the constant-miss answer, rho > 0 moves it", {
+  expect_equal(p$rho, 0)
+  p1 <- p; p1$rho <- 1e-9
+  expect_equal(child_lemma_table(st, p1, 1)$post, d$post, tolerance = 1e-6)
+  p2 <- p; p2$rho <- 1
+  expect_false(isTRUE(all.equal(child_lemma_table(st, p2, 1)$post, d$post)))
+})

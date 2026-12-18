@@ -362,3 +362,43 @@ test_that("the graded variant puts every month in the window and has no infant t
   expect_equal(sum(graded$K_on[1, ]) + sum(matrix(graded$po_K, 2, byrow = TRUE)[1, ]), sum(cc$n))
   expect_equal(graded$N[1, seq_len(graded$G[1])], c(4000, 0, 5000, 0, 3000, 6000, 7000))
 })
+
+test_that("per-CDI answer matrices add up to the onset-grid counts", {
+  simr <- simulate_rates(
+    list(other = data.frame(child_id = rep(c("a", "b"), each = 6),
+                            age_month = rep(c(9, 18, 19, 22, 24, 30), 2),
+                            n_tokens = rep(c(4000, 5000, 0, 6000, 7000, 3000), 2)),
+         admins = design$admins),
+    lexm, sim_params_rates(), seed = 3)
+  sr <- make_stan_data(lexm, simr$months, simr$cdi, simr$child_counts, simr$adult_counts, prior,
+                       bins_per_class = 3, other_months = simr$other_months)$stan
+  for (i in seq_len(sr$I)) {
+    # the old counts are the new answers summed over CDIs, known or not at each onset
+    expect_equal(sr$tk[[i]] %*% sr$kp[[i]], sr$yk1[[i]], ignore_attr = TRUE)
+    expect_equal(sr$tu[[i]] %*% sr$kp[[i]], sr$yk0[[i]], ignore_attr = TRUE)
+    real <- matrix(as.numeric(colSums(sr$tk[[i]] + sr$tu[[i]]) > 0), sr$Cmax, sr$Gmax + 1)
+    g1 <- seq_len(sr$G[i] + 1)                       # the columns the model reads
+    expect_equal((sr$tk[[i]] %*% (real - sr$kp[[i]]))[, g1], sr$yu1[[i]][, g1], ignore_attr = TRUE)
+    expect_equal((sr$tu[[i]] %*% (real - sr$kp[[i]]))[, g1], sr$yu0[[i]][, g1], ignore_attr = TRUE)
+  }
+  # months since a first-known grid point: zero at the CDI's own grid point
+  g <- sr$age[1, seq_len(sr$G[1])]
+  k <- which(sr$kp[[1]][1, ] == 1)
+  a <- g[max(k)]
+  expect_equal(sr$dm[[1]][1, k], a - g[k])
+  expect_true(all(sr$dm[[1]][sr$kp[[1]] == 0] == 0))
+})
+
+test_that("simulated misses fade with months since onset", {
+  des <- design
+  des$other <- rbind(des$other, data.frame(child_id = c("a", "b"), age_month = 8, n_tokens = 4000))
+  par <- sim_params_rates(); par$e1 <- 0.5; par$e0 <- 0
+  flat <- simulate_rates(des, lexm, par, seed = 5)
+  par$rho <- 5                                   # gone within a month of onset
+  fading <- simulate_rates(des, lexm, par, seed = 5)
+  expect_identical(fading$cdi[c("child_id", "age_month", "lemma")], flat$cdi[c("child_id", "age_month", "lemma")])
+  expect_true(all(fading$cdi$produces >= flat$cdi$produces))   # same draws, smaller miss rates
+  expect_gt(sum(fading$cdi$produces), sum(flat$cdi$produces))
+  par$rho <- 0
+  expect_identical(simulate_rates(des, lexm, par, seed = 5)$cdi, flat$cdi)
+})
