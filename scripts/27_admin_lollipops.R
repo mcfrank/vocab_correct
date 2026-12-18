@@ -83,6 +83,10 @@ for (k in seq_len(nrow(fits))) {
   rows[[k]] <- tk; tabs[[k]] <- transform(tab, fit = lab)
 }
 d <- do.call(rbind, rows); tab <- do.call(rbind, tabs)
+if (nzchar(Sys.getenv("ADMIN_TOTALS"))) {     # per-CDI totals by age, no child labels
+  write.csv(d[c("fit", "age", "on", "heard2", "richness", "model")], Sys.getenv("ADMIN_TOTALS"), row.names = FALSE)
+  cat("wrote", Sys.getenv("ADMIN_TOTALS"), "\n")
+}
 lv <- fits[, 2]; d$fit <- factor(d$fit, lv); tab$fit <- factor(tab$fit, lv)
 
 sp <- read.csv("results/speechome_path.csv"); sp <- sp[sp$age <= 19, ]

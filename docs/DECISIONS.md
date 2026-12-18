@@ -1978,6 +1978,23 @@ rebuild without `--estimate-birth` and refit.
       can see, they push it up. What they cannot see is lemmas too rare to show up in the
       recordings, and that tail is what makes the top. Any constraint on it has to come
       from outside the transcripts (Mike: later-life vocabulary estimates).
+  - **The bigger curve (Mike, 2026-12-18: "draw a bigger curve to get some clues";
+    drafted with Claude Opus 5.5).** `scripts/28_bigger_curve.R` -> `figs/bigger_curve.png`:
+    our children at each CDI by age (ticked, + 2+ token off-form, + model off-form for the
+    constant and fading fits) against published estimates, `data-raw/later_vocab_estimates.csv`
+    (source, unit, receptive or productive, verified against the source or not; gathered
+    by a research subagent, Smith 1926 not verified). No source measures productive
+    lemmas after about 3; later ones are receptive, in other units, or both.
+    - What it shows: the model's top children at 2.3-2.7 years (2,300-2,600 total) sit
+      at Smith's 6-year figure (2,562, unverified) and at about half of German first
+      graders' receptive lemmas (5,925; Brysbaert et al. put productive under half of
+      receptive). Most model points at 2-2.7 years (1,000-1,600) are above Smith's
+      3-year 896 and Hart & Risley's 3-year 525-1,116 (a recording floor).
+    - LEVANTE's vocabulary task is receptive picture choice (ages 2-12, Rasch); about 107
+      of its 169 items are in our lexicon (21 on-form). It gives ability by age, not a
+      size, and its items are not a sample of the lexicon. Not used yet.
+    - DVAP (Libertus et al. 2015): 204 PPVT-4 words, copyrighted, no totals, no public
+      data. Not usable.
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo

@@ -1,0 +1,13 @@
+source,age_years,estimate,lo,hi,unit,modality,method,verified,note
+"Smith 1926",2,272,,,"words","mixed","recorded speech plus object/picture test",FALSE,"secondary sources only; figures vary between them"
+"Smith 1926",3,896,,,"words","mixed","recorded speech plus object/picture test",FALSE,"secondary sources only"
+"Smith 1926",6,2562,,,"words","mixed","recorded speech plus object/picture test",FALSE,"secondary sources only; also given as 2,362"
+"Hart & Risley 1995",3,749,525,1116,"different words recorded","productive","1 h/month home recordings",TRUE,"a floor; middle value is the working-class group, range over the three groups"
+"Biemiller & Slonim 2001",8,5200,,,"root-word meanings","receptive","sampled Living Word Vocabulary meanings",TRUE,"end of grade 2; roughly word families"
+"Biemiller & Slonim 2001",11,8400,,,"root-word meanings","receptive","sampled Living Word Vocabulary meanings",TRUE,"end of grade 5"
+"Segbers & Schroeder 2017",7,5925,,,"lemmas (German)","receptive","yes/no test scaled through childLex",TRUE,"grade 1, age taken as 7; German compounds counted separately (4,865 monomorphemic)"
+"Segbers & Schroeder 2017",9,11182,,,"lemmas (German)","receptive","yes/no test scaled through childLex",TRUE,"grade 3, age taken as 9"
+"Segbers & Schroeder 2017",12,25694,,,"lemmas (German)","receptive","yes/no test scaled through childLex",TRUE,"grade 6, age taken as 12"
+"Segbers & Schroeder 2017",14,38029,,,"lemmas (German)","receptive","yes/no test scaled through childLex",TRUE,"grade 8, age taken as 14"
+"Brysbaert et al. 2016",20,42000,27100,51700,"lemmas, no proper nouns","receptive","online yes/no test, 221k people",TRUE,"5-95% range across people; productive said to be under half of receptive"
+"Brysbaert et al. 2016",60,48200,,,"lemmas, no proper nouns","receptive","online yes/no test",TRUE,""
