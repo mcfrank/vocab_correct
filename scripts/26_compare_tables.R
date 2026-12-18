@@ -22,7 +22,8 @@ obs <- rbind(data.frame(x = r$mean_ticked, y = r$hc_all, lo = r$hc_all_lo, hi = 
                         src = "Tokens: richness, hand-check thinned"),
              data.frame(x = r$mean_ticked, y = r$heard2, lo = r$heard2_lo, hi = r$heard2_hi,
                         src = "Tokens: off-form lemmas with 2+ tokens"))
-checks <- data.frame(x = c(50, 300, 50, 300, 630), y = c(11, 164, 6, 186, 1216),
+# Mayor & Plunkett at raw 50 / 300 / 630 put on the lemma scale (48 / 289 / 592; pooled fit, export v6)
+checks <- data.frame(x = c(50, 300, 48, 289, 592), y = c(11, 164, 6, 186, 1216),
                      src = rep(c("Speechome child", "Mayor & Plunkett"), c(2, 3)))
 cols <- c("#9ECAE1", "#2171B5", "#08306B", "#D95F02", "grey45")
 names(cols) <- c(FITS, unique(obs$src))

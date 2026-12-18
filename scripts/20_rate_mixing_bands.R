@@ -148,7 +148,8 @@ pd <- res[res$home == g, ]
 long <- rbind(data.frame(x = pd$mean_ticked, y = pd$off_form, lo = pd$lo, hi = pd$hi, src = "Model-free, baseline: unticked words"),
               data.frame(x = pd$mean_ticked, y = pd$off_form_infant, lo = pd$lo_infant, hi = pd$hi_infant,
                          src = "Model-free, baseline: infant months"))
-checks <- data.frame(x = c(50, 300, 50, 300, 630), y = c(11, 164, 6, 186, 1216),
+# Mayor & Plunkett at raw 50 / 300 / 630 put on the lemma scale (48 / 289 / 592; pooled fit, export v6)
+checks <- data.frame(x = c(50, 300, 48, 289, 592), y = c(11, 164, 6, 186, 1216),
                      src = rep(c("Speechome child", "Mayor & Plunkett"), c(2, 3)))
 fig <- ggplot(long, aes(x, y, colour = src)) +
   geom_linerange(aes(ymin = lo, ymax = hi), alpha = 0.5) + geom_line() + geom_point(size = 2) +

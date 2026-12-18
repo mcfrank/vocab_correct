@@ -97,7 +97,8 @@ pts <- do.call(rbind, lapply(seq_len(nrow(cdi)), function(r) {
   if (!nrow(s)) return(NULL)
   data.frame(child = cdi$child[r], home = cdi$home[r], on = cdi$n[r], off = s$off[which.max(s$age)])
 }))
-checks <- data.frame(on = c(50, 300, 50, 300, 630), off = c(11, 164, 6, 186, 1216),
+# Mayor & Plunkett at raw 50 / 300 / 630 put on the lemma scale (48 / 289 / 592; pooled fit, export v6)
+checks <- data.frame(on = c(50, 300, 48, 289, 592), off = c(11, 164, 6, 186, 1216),
                      src = rep(c("Speechome child", "Mayor & Plunkett"), c(2, 3)))
 
 cols <- c("one child" = "#0072B2", "other children" = "#D55E00", "not known" = "grey55")

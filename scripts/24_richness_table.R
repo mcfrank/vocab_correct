@@ -118,11 +118,7 @@ one_admin <- function(x, f_inf) {
 # 3 lowest and 3 highest scoring; aggregates in data/handcheck_units.csv): share of lemmas
 # seen once that the child said, and of lemmas seen twice with any and with both tokens said
 hcu <- read.csv("data/handcheck_units.csv")
-hc_rates <- function(u) {
-  r <- function(g, k, col) sum(u[[col]][u$lemma_group == g & u$lemma_tokens == k]) / sum(u$units[u$lemma_group == g & u$lemma_tokens == k])
-  rbind(tick = c(p1 = r("tick", 1, "any_a"), any2 = r("tick", 2, "any_a"), all2 = r("tick", 2, "all_a")),
-        off = c(p1 = r("off", 1, "any_a"), any2 = r("off", 2, "any_a"), all2 = r("off", 2, "all_a")))
-}
+hc_rates <- handcheck_rates
 HC <- list(all = hc_rates(hcu), low = hc_rates(hcu[hcu$score_group == "low", ]), high = hc_rates(hcu[hcu$score_group == "high", ]))
 # coder disagreement: the share said is 64% if both coders must agree and 84% if either
 # will do, against 75% from the main sheet; scale every rate by those ratios (cap 1)
@@ -169,7 +165,8 @@ LAB <- c(none = "every accepted token real", s07 = "7% of tokens false (earlier 
          hc_all = "rare tokens thinned by the hand check", s29 = "29% of tokens false", heard2 = "Counted: 2+ tokens so far")
 long <- do.call(rbind, lapply(names(LAB), function(v) data.frame(x = s$mean_ticked, y = s[[v]], lo = s[[paste0(v, "_lo")]], hi = s[[paste0(v, "_hi")]], src = LAB[[v]])))
 long$src <- factor(long$src, c(LAB, "Model table"))
-checks <- data.frame(x = c(50, 300, 50, 300, 630), y = c(11, 164, 6, 186, 1216),
+# Mayor & Plunkett at raw 50 / 300 / 630 put on the lemma scale (48 / 289 / 592; pooled fit, export v6)
+checks <- data.frame(x = c(50, 300, 48, 289, 592), y = c(11, 164, 6, 186, 1216),
                      src = rep(c("Speechome child", "Mayor & Plunkett"), c(2, 3)))
 fig <- ggplot(long, aes(x, y, colour = src)) +
   geom_linerange(aes(ymin = lo, ymax = hi), alpha = 0.45) + geom_line() + geom_point(size = 2) +

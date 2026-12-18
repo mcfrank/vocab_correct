@@ -1853,6 +1853,32 @@ rebuild without `--estimate-birth` and refit.
         Baseline: below the tokens at 109 and 227 ticked (about 0.4 and 0.56 times),
         on them at 379 and 498, 1.4 times above at 578. Predictors: on the tokens at
         109, 1.2 to 1.9 times above from 227 up.
+  - **The checklist ceiling (Mike, 2026-12-17: "Let's try the ceiling hypothesis";
+    drafted with Claude Opus 5.5).**
+    - The table's x-axis is on-form *lemmas* (657 after merges), not raw Words &
+      Sentences items (680). Over the export's 113 W&S administrations, raw 50 / 100 /
+      200 / 300 / 400 / 500 / 550 / 600 / 630 / 680 correspond to about 48 / 97 / 194 /
+      289 / 383 / 475 / 520 / 565 / 592 / 636 lemmas (pooled quadratic fit). So the
+      table's 630 is not Mayor & Plunkett's 630: at 592 lemmas the baseline gives
+      about 1,700, not 2,805. All figure scripts now put Mayor & Plunkett at 48 / 289 /
+      592 (scripts 19, 20, 24, 26, 27).
+    - Only 7 of 113 W&S administrations have raw 550+; the most lemmas ticked anywhere
+      is 612. The table above about 560 lemmas is extrapolation.
+    - Part of the top end is mechanical: on-form lemmas saturate, so the ability that
+      gives 550 / 600 / 630 / 650 lemmas is 2.48 / 3.50 / 4.53 / 6.09 (300: -0.38). The
+      off-form count keeps growing with ability over that stretch.
+    - Refits without CDIs above 400 lemmas ticked (`LEMMA_MAX_SCORE=400`: 11 of 68
+      single-child administrations from 7 children; every transcript month kept):
+      `tb22_cap400_base` (56255705) and `tb22_cap400_pred` (56255706); code copy
+      `~/vocab-correct-tb22` (86e2a16). No smoke test: the change is only which CDIs
+      enter, and the data path was run on the real data here (68 -> 57
+      administrations, 129 -> 129 months).
+  - **Per-CDI figure** (`scripts/27_admin_lollipops.R`, real children, written to
+    `figs/children/`): one stalk per CDI at the ticked count, with the 2+ token count,
+    the hand-check-thinned richness (where 2,000+ tokens) and the model (the child's
+    ability through the table); outside checks dark. Model over richness, median per
+    administration (ticked 150 or under / 151-300 / 301-450 / over 450): baseline 0.61
+    / 0.62 / 0.89 / 1.30, with predictors 1.49 / 1.22 / 1.55 / 1.88.
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo

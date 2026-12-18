@@ -93,3 +93,16 @@ checked_richness <- function(K, group, rates) {
   f <- if (t[["est"]] > 0) sum(tick) / t[["est"]] else NA_real_
   c(ticked = sum(tick), factor = f, off_seen = o[["seen"]], off_raw = o[["est"]], off = o[["est"]] * f)
 }
+
+#' Hand-check rates in the form `checked_richness()` takes.
+#'
+#' @param u rows of data/handcheck_units.csv: lemma_group ("tick", "no", "off"),
+#'   lemma_tokens (1 or 2), units, any_a (units with a token the child said), all_a (units
+#'   whose tokens the child all said)
+#' @return matrix, rows "tick" and "off", columns "p1" (seen once, kept), "any2", "all2"
+handcheck_rates <- function(u) {
+  r <- function(g, k, col) sum(u[[col]][u$lemma_group == g & u$lemma_tokens == k]) /
+    sum(u$units[u$lemma_group == g & u$lemma_tokens == k])
+  rbind(tick = c(p1 = r("tick", 1, "any_a"), any2 = r("tick", 2, "any_a"), all2 = r("tick", 2, "all_a")),
+        off = c(p1 = r("off", 1, "any_a"), any2 = r("off", 2, "any_a"), all2 = r("off", 2, "all_a")))
+}

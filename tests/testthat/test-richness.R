@@ -49,3 +49,13 @@ test_that("checked_richness thins singletons and doubletons by the hand-check ra
   expect_equal(e[["off_raw"]], seen + g1 * (g1 - 1) / (2 * (g2 + 1)))
   expect_equal(e[["factor"]], 2 / chao1(c(3, 1)))
 })
+
+test_that("handcheck_rates pools units by word group and token count", {
+  u <- data.frame(score_group = rep(c("high", "low"), each = 4), lemma_group = rep(c("tick", "tick", "off", "off"), 2),
+                  lemma_tokens = rep(1:2, 4), units = c(10, 5, 20, 10, 10, 5, 20, 10),
+                  any_a = c(8, 5, 15, 9, 6, 5, 13, 7), all_a = c(8, 4, 15, 6, 6, 3, 13, 5))
+  r <- handcheck_rates(u)
+  expect_equal(r["tick", "p1"], 14 / 20)
+  expect_equal(r["off", "any2"], 16 / 20)
+  expect_equal(r["off", "all2"], 11 / 20)
+})

@@ -1,0 +1,112 @@
+# One stalk per CDI administration: what the checklist, the transcripts and the model each
+# say about a child at that CDI.
+#
+#   Rscript scripts/27_admin_lollipops.R <export dir> <out png> <summary.rds>=<label> ...
+#
+# x is the on-form lemmas the parent ticked at the CDI (all of the child's CDIs, also any a
+# fit left out). On the stalk, bottom to top as they usually fall:
+#   grey    off-form lemmas with 2+ accepted tokens from 12 months to the CDI month (a floor)
+#   orange  the same tokens' richness estimate, rare tokens thinned by the hand check
+#           (checked_richness(); only where the child has 2,000+ accepted tokens by then)
+#   blue    the model: the child's fitted ability at that age read through the fit's table
+#           (ability only, the child's own tokens do not enter)
+# One panel per fit, its table as a black line. Outside checks drawn darker in the same
+# style: the Speechome child's path to 19 months (word births) and Mayor & Plunkett's
+# totals minus raw score, at raw 50 / 300 / 630 put on the lemma scale (48 / 289 / 592,
+# from the pooled raw-score-to-lemma fit over this export's Words & Sentences forms).
+# Shows real children (no labels): write it under figs/children/, not into the repository.
+# Drafted with Claude Opus 5.5; not yet reviewed by a human.
+suppressPackageStartupMessages(library(ggplot2))
+for (f in c("lexicon.R", "simulate.R", "model_data.R", "babyview_data.R", "recover.R",
+            "fit_lemma.R", "predictors.R", "counts.R", "child_panels.R", "richness.R")) {
+  source(file.path("R", f))
+}
+args <- commandArgs(trailingOnly = TRUE)
+bv_dir <- args[1]; out <- args[2]
+fits <- do.call(rbind, strsplit(args[-(1:2)], "=", fixed = TRUE))
+MIN_TOKENS <- 2000; FROM <- 12
+HC <- handcheck_rates(read.csv("data/handcheck_units.csv"))
+
+# what the tokens say at each CDI: the same for every fit (all of a fit's children's CDIs)
+tokens_at_cdis <- function(bv, lexm) {
+  mt <- read.csv(file.path(bv_dir, "month_totals.csv"))
+  d <- admin_pair_table(bv, lexm, data.frame(child_id = mt$child_id, age_month = mt$age_month,
+                                             n_tokens = mt$n_other_lexicon), half_window = 0, since = FROM)
+  do.call(rbind, lapply(split(d, paste(d$child, d$age)), function(x) {
+    off <- x$group == "off-form"
+    rich <- if (sum(x$K) >= MIN_TOKENS && x$score[1] > 0) checked_richness(x$K, x$group, HC)[["off"]] else NA
+    data.frame(child = x$child[1], age = x$age[1], on = x$score[1], heard2 = sum(x$K[off] >= 2),
+               richness = rich, tokens = sum(x$K))
+  }))
+}
+
+rows <- list(); tabs <- list()
+for (k in seq_len(nrow(fits))) {
+  res <- readRDS(fits[k, 1]); lab <- fits[k, 2]
+  dat <- lemma_data_of(res, bv_dir)
+  st <- dat$st; p <- lemma_point(res); kids <- dat$sd$info$kids; lexm <- dat$sd$info$lexm
+  merges <- if (!is.null(res$merges_file) && nzchar(res$merges_file)) read.csv(res$merges_file) else NULL
+  bv <- load_babyview(bv_dir, lexm, read.csv("data/childes_form_stem.csv", na.strings = NULL),
+                      read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL),
+                      child_n = res$child_n, merges = merges)
+  bv <- subset_children(bv, kids)                                     # every CDI, capped or not
+  tk <- tokens_at_cdis(bv, lexm)
+  tabm <- unclass(res$table)[, sprintf("off_tab[%d]", seq_along(res$scores)), drop = FALSE]
+  tab <- data.frame(on = res$scores, th = st$th_score, off = apply(tabm, 2, stats::median))
+  off_of <- function(th) {                     # log count linear in ability between and beyond
+    l <- log(tab$off); n <- nrow(tab)
+    y <- stats::approx(tab$th, l, th, rule = 2)$y
+    hi <- th > tab$th[n]; lo <- th < tab$th[1]
+    y[hi] <- l[n] + (th[hi] - tab$th[n]) * (l[n] - l[n - 1]) / (tab$th[n] - tab$th[n - 1])
+    y[lo] <- l[1] + (th[lo] - tab$th[1]) * (l[2] - l[1]) / (tab$th[2] - tab$th[1])
+    pmin(exp(y), st$W)
+  }
+  i <- match(tk$child, kids)
+  tk$model <- off_of(p$xi[i] + p$kappa[i] * log((tk$age + 0.5) / st$a0))
+  tk$fit <- lab
+  if (!is.null(res$max_score) && nzchar(res$max_score)) tk$left_out <- tk$on > as.numeric(res$max_score) else tk$left_out <- FALSE
+  rows[[k]] <- tk; tabs[[k]] <- transform(tab, fit = lab)
+}
+d <- do.call(rbind, rows); tab <- do.call(rbind, tabs)
+lv <- fits[, 2]; d$fit <- factor(d$fit, lv); tab$fit <- factor(tab$fit, lv)
+
+sp <- read.csv("results/speechome_path.csv"); sp <- sp[sp$age <= 19, ]
+outside <- rbind(data.frame(on = sp$on_form, off = sp$off_form, src = "Speechome child (word births, to 19 months)"),
+                 data.frame(on = c(48, 289, 592), off = c(6, 186, 1216), src = "Mayor & Plunkett (raw 50 / 300 / 630)"))
+outside <- merge(outside, data.frame(fit = factor(lv, lv)))
+
+MARK <- c(heard2 = "Tokens: off-form lemmas with 2+ tokens so far",
+          richness = "Tokens: richness, hand-check thinned",
+          model = "Model: child's ability through the table")
+long <- do.call(rbind, lapply(names(MARK), function(v) data.frame(d[c("child", "age", "on", "fit", "left_out")], y = d[[v]], mark = MARK[[v]])))
+long <- long[!is.na(long$y), ]; long$mark <- factor(long$mark, MARK)
+stalk <- do.call(rbind, lapply(split(long, paste(long$fit, long$child, long$age)), function(x)
+  data.frame(fit = x$fit[1], on = x$on[1], lo = min(x$y), hi = max(x$y))))
+
+fig <- ggplot() +
+  geom_segment(data = stalk, aes(on, lo, xend = on, yend = hi), colour = "grey60", alpha = 0.45, linewidth = 0.4) +
+  geom_point(data = long, aes(on, y, colour = mark, shape = left_out), size = 1.7, alpha = 0.45) +
+  geom_line(data = tab, aes(on, off), colour = "#08306B", linewidth = 0.9, alpha = 0.8) +
+  geom_line(data = outside, aes(on, off, linetype = src), colour = "black", linewidth = 0.5) +
+  geom_point(data = outside, aes(on, off), colour = "black", size = 2.2) +
+  facet_wrap(~fit) +
+  scale_colour_manual(values = stats::setNames(c("grey40", "#D95F02", "#2171B5"), MARK), name = "At each CDI (one stalk each)") +
+  scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 1), labels = c(`FALSE` = "in the fit", `TRUE` = "left out of the fit"),
+                     name = "CDI", drop = TRUE, guide = if (any(d$left_out)) "legend" else "none") +
+  scale_linetype_manual(values = c(2, 1), name = "Outside checks (dark)") +
+  scale_y_sqrt(breaks = c(0, 50, 200, 500, 1000, 1500, 2000, 2500)) + scale_x_sqrt(breaks = c(0, 25, 100, 200, 300, 400, 500, 600)) +
+  coord_cartesian(xlim = c(0, 650), ylim = c(0, 2600)) +
+  labs(title = "Off-form lemmas at each CDI: checklist, transcripts and model, single-child homes",
+       subtitle = "Square-root axes. Dark blue line: the fit's table. Model points use the child's fitted ability only, not its tokens.",
+       x = "On-form lemmas ticked at the CDI", y = "Off-form lemmas",
+       caption = "Real children; not for the repository. Drafted with Claude Opus 5.5; not yet reviewed by a human.") +
+  theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank(), legend.position = "bottom", legend.box = "vertical")
+dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
+ggsave(out, fig, width = 6 + 4.5 * length(lv), height = 7.5, dpi = 130)
+cat("wrote", out, "\n")
+# pooled read-out: model over richness where both exist, by ticked band
+d$band <- cut(d$on, c(-1, 150, 300, 450, 700), labels = c("150 or under", "151-300", "301-450", "over 450"))
+print(do.call(rbind, lapply(split(d[!is.na(d$richness), ], list(d$fit[!is.na(d$richness)], d$band[!is.na(d$richness)]), drop = TRUE), function(x)
+  data.frame(fit = x$fit[1], ticked = x$band[1], administrations = nrow(x), children = length(unique(x$child)),
+             median_model_over_richness = round(stats::median(x$model / x$richness), 2),
+             median_model_over_heard2 = round(stats::median(x$model / pmax(x$heard2, 1)), 2)))), row.names = FALSE)
