@@ -1836,6 +1836,13 @@ rebuild without `--estimate-birth` and refit.
         56227548; the 4-chain summary kept as `real_summary_4chains.rds`), and the
         baseline rerun with 8 chains, 1,000 warmup, 500 draws
         (`tb21_v6_single_base8`, 56227549) to see how often each mode turns up.
+      - Baseline from chains 1, 2, 4 (R-hat at most 1.08, min bulk ESS 37;
+        `results/lemma_table_tb21_v6_single_base3.csv`): 78 / 147 / 289 / 449 / 659 /
+        987 / 1,264 / 1,784 / 2,805 at 50 ... 630. Close to tb18 on v4 without merges
+        up to 550 (66 ... 1,161), higher above. So v6 with merges moves the table
+        little; the predictor fit's 1.5 to 3 times higher table is the predictors, the
+        other mode, or both. `tau_off` 3.37 here against 1.89 with predictors: the
+        predictors take up a good part of the word-to-word spread.
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo
