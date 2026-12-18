@@ -2114,3 +2114,28 @@ measures, not items, and do not transfer to this model.
 - Pooled counts cannot separate stable home differences from bursts (a topic that comes up
   in a few sessions). The small homes' larger deficit fits bursts. Separating them needs
   adult counts by month (a re-export on ccn2).
+
+## 2026-12-18 — Stable home rates vs bursts (time split)
+
+- **Export v7** (ccn2, `/data2/mcfrank/vocab_correct/v7`, `run_v7.sh`; counts in
+  `data/babyview_v7/`, git-ignored): the v6 export again (same v4 token table, same joins)
+  with adult counts also by month of age, `other_month_lemma_counts.csv`. The other files are
+  byte-identical to v6; the monthly counts sum to the pooled ones. Test added in
+  `tests/test_export.py`.
+- `scripts/30_home_time_split.R` -> `results/home_time_split.csv`, `figs/home_time_split.png`.
+  Counts ~ Poisson(lam * G * B_half): G a stable home multiplier, B a burst multiplier per
+  half. Across-half moment gives var(G), within-half moment the total. Splits: odd vs even
+  months, and early vs late (token-weighted median month). Lemmas weighted equally within a
+  band (token weighting, also in the csv, is dominated by the band's top lemmas). 90%
+  intervals by resampling homes.
+- Stable var(G): 0.34 / 0.71 / 0.72 / 0.13 (odd-even) and 0.26 / 0.55 / 0.47 / -0.31
+  (early-late) for 100+ / 10-100 / 1-10 / <1 per million. Real for the three upper bands,
+  about a twofold spread (sd of log rate 0.5-1.0; 0.1-5% of homes under a tenth of the
+  shared rate), and not growing from 10-100 to 1-10. The <1 band is not identified
+  (interval includes 0).
+- Bursts grow steadily with rarity: 0.06 / 0.31 / 0.75 / 1.8 (odd-even), 0.19 / 0.56 / 1.2 /
+  4.2 (early-late). So most of the pooled analysis's growth in spread with rarity is
+  bursts, which average out over a childhood, not homes lacking words.
+- Caveats: G is the home's rate during recorded hours; shares are pooled over ages, which
+  matters for the early-late split only; nothing is said about the rare tail under 1 per
+  million, which is where the table's top comes from.

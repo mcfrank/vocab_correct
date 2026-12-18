@@ -18,6 +18,8 @@ Output (CSV, in --out)
     child_lemma_counts.csv  child_id, age_month, lemma, n     tokens labelled as the target child
     other_lemma_counts.csv  child_id, lemma, n_adult, n_other everyone else, split into adult
                             speakers and the rest (other children, unknown)
+    other_month_lemma_counts.csv  child_id, age_month, lemma, n_adult, n_other
+                            the same, by month of age (sums to other_lemma_counts.csv)
     month_totals.csv        child_id, age_month, n_child, n_child_lexicon, n_other,
                             n_other_lexicon                   all tokens / tokens in the lexicon
     manifest.json           how the export was made
@@ -143,6 +145,7 @@ def export(tokens, out, lexicon, forms, child="child_id", age_days="age_days",
     child_n = collections.Counter()     # (child, month, lemma)
     child_b = collections.Counter()     # (child, month, lemma, band index), with score only
     other_n = collections.Counter()     # (child, lemma, is_adult)
+    other_m = collections.Counter()     # (child, month, lemma, is_adult)
     totals = collections.defaultdict(lambda: [0, 0, 0, 0])
     n_rows = n_skipped = 0
     n_joined = collections.Counter()    # lemma -> tokens made by a join
@@ -176,6 +179,7 @@ def export(tokens, out, lexicon, forms, child="child_id", age_days="age_days",
                     child_b[(kid, month, lem, band)] += 1
             else:
                 other_n[(kid, lem, r[speaker] in adults)] += 1
+                other_m[(kid, month, lem, r[speaker] in adults)] += 1
 
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "child_lemma_counts.csv"), "w", newline="") as f:
@@ -189,6 +193,11 @@ def export(tokens, out, lexicon, forms, child="child_id", age_days="age_days",
         w.writerow(["child_id", "lemma", "n_adult", "n_other"])
         for kid, lem in sorted({k[:2] for k in other_n}):
             w.writerow([kid, lem, other_n[(kid, lem, True)], other_n[(kid, lem, False)]])
+    with open(os.path.join(out, "other_month_lemma_counts.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["child_id", "age_month", "lemma", "n_adult", "n_other"])
+        for k in sorted({k[:3] for k in other_m}):
+            w.writerow([*k, other_m[(*k, True)], other_m[(*k, False)]])
     with open(os.path.join(out, "month_totals.csv"), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["child_id", "age_month", "n_child", "n_child_lexicon", "n_other",

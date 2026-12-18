@@ -58,6 +58,16 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(rows["mommy"]["n_adult"], "1")
         self.assertNotIn("zzz", rows)
 
+    def test_other_counts_by_month_add_up(self):
+        by_month = read(os.path.join(self.out, "other_month_lemma_counts.csv"))
+        pooled = read(os.path.join(self.out, "other_lemma_counts.csv"))
+        for col in ("n_adult", "n_other"):
+            for r in pooled:
+                self.assertEqual(sum(int(m[col]) for m in by_month
+                                     if (m["child_id"], m["lemma"]) == (r["child_id"], r["lemma"])),
+                                 int(r[col]))
+        self.assertEqual({m["age_month"] for m in by_month}, {"20"})
+
     def test_totals_and_manifest(self):
         rows = {r["age_month"]: r for r in read(os.path.join(self.out, "month_totals.csv"))}
         self.assertEqual((rows["20"]["n_child"], rows["20"]["n_child_lexicon"]), ("3", "2"))
