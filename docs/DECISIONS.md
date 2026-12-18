@@ -2139,3 +2139,25 @@ measures, not items, and do not transfer to this model.
 - Caveats: G is the home's rate during recorded hours; shares are pooled over ages, which
   matters for the early-late split only; nothing is said about the rare tail under 1 per
   million, which is where the table's top comes from.
+
+## 2026-12-18 — Learnable fraction of off-form lemmas (LEMMA_LEARN; Mike chose it over pinning s_off)
+
+- **Model** (`stan/vocab_lemma_conv.stan`, `learn = 1`): an off-form lemma is learnable for a
+  child with probability pi = plogis(l0 - l1 x rar_off), independently across children
+  (rar_off = median off-form log frequency minus the lemma's; about -8 to +2). A lemma that
+  is not learnable is never known: onset probabilities are pi times the usual ones, the
+  never-known cell 1 - pi F. The table becomes sum(pi x plogis(...)), so the off-form count
+  stops at sum(pi). On-form lemmas are untouched. Priors: l0 ~ N(3, 1.5) (pi about 0.95 at
+  median rarity), l1 ~ half-N(0, 1). `learn = 0` (default) is the old model.
+- **Why per child and not per lemma**: the time split (above) found no words absent from
+  homes, so this is not a model of input. It is a cap on what children reach in the age
+  range, of the shape the outside anchors ask for. The home results say a home-specific
+  version is not supported above 1 per million.
+- **Identification worry**: away from the ceiling pi and difficulty trade off
+  (pi plogis(theta - delta) is about exp(logit pi + theta - delta)); only children whose
+  ability is well above a lemma's difficulty separate them. Recovery tests this.
+- **Runs** (tb24 on Sherlock, `~/vocab-correct-tb24`, `submit_tb24.sh`): compile and a
+  fixed-point exactness check against the tb23 build (`sherlock/check_learn.R`), recovery
+  with pi = plogis(2 - 1 x rarity) on two simulated data sets (500 off-form lemmas), and
+  the real fit (single-child homes, v6 with merges, fading misses on).
+- Simulator: `par$l0`, `par$l1` (default Inf, 0: no draw, old output); tests added.
