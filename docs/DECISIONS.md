@@ -1879,6 +1879,25 @@ rebuild without `--estimate-birth` and refit.
     ability through the table); outside checks dark. Model over richness, median per
     administration (ticked 150 or under / 151-300 / 301-450 / over 450): baseline 0.61
     / 0.62 / 0.89 / 1.30, with predictors 1.49 / 1.22 / 1.55 / 1.88.
+    - Mike (2026-12-17): per-CDI scores may go in the repository, so this figure is
+      committed as `figs/admin_lollipops_tb21.png` (linear axes, baseline only). The
+      table is now drawn on the ticked scale: x = (1 - e1) known + e0 (657 - known).
+  - **Why the top blows up (2026-12-17).** With the fitted CDI miss rate (`e1` 0.052,
+    every known word equally likely to go unticked) and false-alarm rate (`e0` 0.006),
+    a child who knows all 657 on-form lemmas is expected to tick only 602. So ticked
+    counts near 600 can only be reached at extreme abilities: ticked 400 / 500 / 550 /
+    570 / 590 / 600 imply known 421 / 527 / 580 / 601 / 622 / 633 and ability 1.07 /
+    2.46 / 3.55 / 4.23 / 5.44 / 7.44 (baseline, tb21). Off-form lemmas keep growing
+    with ability, so the off-form count at ticked 600 is 2,805 (1,784 if ticked were
+    taken as known). Two parts, both built in: (1) the on-form ruler saturates (657
+    lemmas, the last ones hard); (2) a constant miss rate moves the ceiling of the
+    ticked scale below the number of words, so near-ceiling children are read as far
+    above it. The most lemmas ticked in the export is 612, above what the model allows.
+    - Candidate fixes: misses that fall with how well a word is known (recently
+      learned words missed, long-known ones not), so a child who knows everything
+      ticks nearly everything; or misses fitted per item (`vocab_lemma_miss.stan`);
+      a check with `e1` fixed small; and in any case, stopping the table where the
+      data stop (about 560 lemmas ticked) and calling anything above it extrapolation.
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo

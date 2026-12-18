@@ -10,11 +10,13 @@
 #           (checked_richness(); only where the child has 2,000+ accepted tokens by then)
 #   blue    the model: the child's fitted ability at that age read through the fit's table
 #           (ability only, the child's own tokens do not enter)
-# One panel per fit, its table as a black line. Outside checks drawn darker in the same
+# One panel per fit, its table as a line, its x moved from lemmas known to the lemmas a parent
+# would tick (the fit's CDI miss and false-alarm rates). Outside checks drawn darker in the same
 # style: the Speechome child's path to 19 months (word births) and Mayor & Plunkett's
 # totals minus raw score, at raw 50 / 300 / 630 put on the lemma scale (48 / 289 / 592,
 # from the pooled raw-score-to-lemma fit over this export's Words & Sentences forms).
-# Shows real children (no labels): write it under figs/children/, not into the repository.
+# Shows real children (no labels, CDI scores and pooled token counts only; Mike, 2026-12-17:
+# these may go in the repository).
 # Drafted with Claude Opus 5.5; not yet reviewed by a human.
 suppressPackageStartupMessages(library(ggplot2))
 for (f in c("lexicon.R", "simulate.R", "model_data.R", "babyview_data.R", "recover.R",
@@ -53,6 +55,8 @@ for (k in seq_len(nrow(fits))) {
   tk <- tokens_at_cdis(bv, lexm)
   tabm <- unclass(res$table)[, sprintf("off_tab[%d]", seq_along(res$scores)), drop = FALSE]
   tab <- data.frame(on = res$scores, th = st$th_score, off = apply(tabm, 2, stats::median))
+  sc <- as.data.frame(res$scalars); e0 <- sc$median[sc$variable == "e0"]; e1 <- sc$median[sc$variable == "e1"]
+  tab$on_ticked <- (1 - e1) * tab$on + e0 * (st$J - tab$on)   # expected ticks at that many known
   off_of <- function(th) {                     # log count linear in ability between and beyond
     l <- log(tab$off); n <- nrow(tab)
     y <- stats::approx(tab$th, l, th, rule = 2)$y
@@ -86,7 +90,7 @@ stalk <- do.call(rbind, lapply(split(long, paste(long$fit, long$child, long$age)
 fig <- ggplot() +
   geom_segment(data = stalk, aes(on, lo, xend = on, yend = hi), colour = "grey60", alpha = 0.45, linewidth = 0.4) +
   geom_point(data = long, aes(on, y, colour = mark, shape = left_out), size = 1.7, alpha = 0.45) +
-  geom_line(data = tab, aes(on, off), colour = "#08306B", linewidth = 0.9, alpha = 0.8) +
+  geom_line(data = tab, aes(on_ticked, off), colour = "#08306B", linewidth = 0.9, alpha = 0.8) +
   geom_line(data = outside, aes(on, off, linetype = src), colour = "black", linewidth = 0.5) +
   geom_point(data = outside, aes(on, off), colour = "black", size = 2.2) +
   facet_wrap(~fit) +
@@ -94,15 +98,15 @@ fig <- ggplot() +
   scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 1), labels = c(`FALSE` = "in the fit", `TRUE` = "left out of the fit"),
                      name = "CDI", drop = TRUE, guide = if (any(d$left_out)) "legend" else "none") +
   scale_linetype_manual(values = c(2, 1), name = "Outside checks (dark)") +
-  scale_y_sqrt(breaks = c(0, 50, 200, 500, 1000, 1500, 2000, 2500)) + scale_x_sqrt(breaks = c(0, 25, 100, 200, 300, 400, 500, 600)) +
-  coord_cartesian(xlim = c(0, 650), ylim = c(0, 2600)) +
+  coord_cartesian(xlim = c(0, 650), ylim = c(0, 3000)) +
   labs(title = "Off-form lemmas at each CDI: checklist, transcripts and model, single-child homes",
-       subtitle = "Square-root axes. Dark blue line: the fit's table. Model points use the child's fitted ability only, not its tokens.",
+       subtitle = "Dark blue line: the fit's table, on-form lemmas known put on the ticked scale with the fit's miss and false-alarm rates.\nModel points use the child's fitted ability only, not its tokens.",
        x = "On-form lemmas ticked at the CDI", y = "Off-form lemmas",
-       caption = "Real children; not for the repository. Drafted with Claude Opus 5.5; not yet reviewed by a human.") +
+       caption = "Real children, no labels. Drafted with Claude Opus 5.5; not yet reviewed by a human.") +
   theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank(), legend.position = "bottom", legend.box = "vertical")
 dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
-ggsave(out, fig, width = 6 + 4.5 * length(lv), height = 7.5, dpi = 130)
+fig <- fig + guides(colour = guide_legend(nrow = 3), linetype = guide_legend(nrow = 2))
+ggsave(out, fig, width = 7 + 4.5 * length(lv), height = 8, dpi = 130)
 cat("wrote", out, "\n")
 # pooled read-out: model over richness where both exist, by ticked band
 d$band <- cut(d$on, c(-1, 150, 300, 450, 700), labels = c("150 or under", "151-300", "301-450", "over 450"))
