@@ -117,3 +117,13 @@ test_that("fading misses: rho near zero gives the constant-miss answer, rho > 0 
   p2 <- p; p2$rho <- 1
   expect_false(isTRUE(all.equal(child_lemma_table(st, p2, 1)$post, d$post)))
 })
+
+test_that("expected_ticks: constant misses without fading, fewer misses with it", {
+  e <- expected_ticks(st, p)
+  expect_equal(nrow(e), sum(vapply(st$kp, function(k) sum(rowSums(k) > 0), 0)))
+  expect_equal(e$ticked, (1 - p$e1) * e$known + p$e0 * (st$J - e$known), tolerance = 1e-8)
+  p2 <- p; p2$rho <- 0.5
+  e2 <- expected_ticks(st, p2)
+  expect_equal(e2$known, e$known)
+  expect_true(all(e2$ticked >= e$ticked - 1e-9))
+})

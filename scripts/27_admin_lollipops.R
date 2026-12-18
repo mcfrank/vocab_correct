@@ -11,7 +11,8 @@
 #   blue    the model: the child's fitted ability at that age read through the fit's table
 #           (ability only, the child's own tokens do not enter)
 # One panel per fit, its table as a line, its x moved from lemmas known to the lemmas a parent
-# would tick (the fit's CDI miss and false-alarm rates). Outside checks drawn darker in the same
+# would tick (the fit's CDI miss and false-alarm rates; with fading misses, the share missed
+# at each known count from the fitted children's CDIs, expected_ticks()). Outside checks drawn darker in the same
 # style: the Speechome child's path to 19 months (word births) and Mayor & Plunkett's
 # totals minus raw score, at raw 50 / 300 / 630 put on the lemma scale (48 / 289 / 592,
 # from the pooled raw-score-to-lemma fit over this export's Words & Sentences forms).
@@ -57,7 +58,16 @@ for (k in seq_len(nrow(fits))) {
   tab <- data.frame(on = res$scores, th = st$th_score, off = apply(tabm, 2, stats::median),
                     lo = apply(tabm, 2, stats::quantile, 0.05), hi = apply(tabm, 2, stats::quantile, 0.95))
   sc <- as.data.frame(res$scalars); e0 <- sc$median[sc$variable == "e0"]; e1 <- sc$median[sc$variable == "e1"]
-  tab$on_ticked <- (1 - e1) * tab$on + e0 * (st$J - tab$on)   # expected ticks at that many known
+  # expected ticks at that many known: the share of known lemmas missed, smoothed over the
+  # fit's CDIs (it falls with time since onset when the fit has rho; constant e1 otherwise),
+  # held at its last value beyond the fitted children
+  et <- expected_ticks(st, p)
+  miss <- (et$known - (et$ticked - p$e0 * (st$J - et$known))) / et$known
+  sm <- stats::lowess(et$known, miss, f = 0.3)
+  m_at <- stats::approx(sm$x, sm$y, tab$on, rule = 2, ties = mean)$y
+  tab$on_ticked <- (1 - m_at) * tab$on + p$e0 * (st$J - tab$on)
+  cat(lab, ": share of known lemmas missed at", tab$on, "known:", round(m_at, 3),
+      "; most known at a fitted CDI", round(max(et$known)), "\n")
   off_of <- function(th) {                     # log count linear in ability between and beyond
     l <- log(tab$off); n <- nrow(tab)
     y <- stats::approx(tab$th, l, th, rule = 2)$y

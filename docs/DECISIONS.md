@@ -1930,6 +1930,32 @@ rebuild without `--estimate-birth` and refit.
       on the same simulated data (`sherlock/check_fade.R`, job 56268548) the new model
       with fading off and the old one give the same log density (-81,059.9) and the
       same gradient for all 1,780 parameters (max difference 0).
+    - Recovery (simulated e1 0.2 at onset, rho 0.3; two data sets, no divergences,
+      R-hat <= 1.01): rho 0.256 / 0.258 (90% 0.23-0.29), e1 0.122 / 0.126. Both low by
+      the amount the grid convention predicts: d is counted from the grid point after
+      onset, so the fitted e1 absorbs exp(-rho x lag), 0.2 exp(-0.3 x 1.6) = 0.12.
+      Misses at a given d are still predicted right, which is what the table uses.
+      Tables 0.7-1.3 x the truth, as before.
+    - Real fit (`tb23_v6_single_fade`, 4 chains, 500 + 500, 3 h): not converged, the same
+      two modes as the baseline. Chains 1 and 3: lp -50,443 / -50,451, s_off 1.0,
+      alpha_f 0.36, off-form at 400 known 630; chains 2 and 4: lp -50,726 / -50,742,
+      s_off 2.0, alpha_f 1.35, 815. Both modes agree on the new part: e1 0.42-0.47 at
+      onset, rho 0.36-0.38 per month (half-life about 2 months). The high mode's lp is
+      ~150 above the baseline's high mode (-50,590): not a formal comparison (one more
+      parameter, another e1 prior), but a large gap.
+    - The top is not fixed. With the fitted children's onset histories
+      (`expected_ticks()`), the share of known on-form lemmas a parent misses is 0.36 at
+      50 known, 0.21 at 300, 0.07 at 600, 0.064 at 630: above the constant model's 0.052
+      everywhere, because children near the ceiling are still learning the hardest words.
+      So 590 ticked still maps to about 630 known, and the table there is ~3,100 total
+      (pooled modes). Fading raises the middle (more known per tick: ~1,000 total at 300
+      ticked against ~760) and leaves the blow-up. The cap-400 fits (`tb22_cap400_*`)
+      say the same from the other side: fitting only CDIs up to 400 ticked gives
+      2,535 off-form at 630 known (baseline 2,805; with predictors 2,919). So the top is
+      the on-form ruler saturating (ability needed for 630 of 657 lemmas is far out, and
+      off-form counts grow exponentially in ability), not the miss model.
+    - Figure: `figs/admin_lollipops_tb23.png`, constant and fading side by side; the
+      table goes onto the ticked scale through the smoothed miss share.
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo

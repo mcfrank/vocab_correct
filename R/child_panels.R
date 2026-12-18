@@ -346,3 +346,30 @@ plot_child_panels <- function(d, title = NULL, n_label = 12) {
       caption = "Figure drafted with Claude Fable 5.2; not yet reviewed by a human.",
       theme = ggplot2::theme(plot.title = ggplot2::element_text(size = 12)))
 }
+
+#' Expected on-form lemmas known and ticked at each of the fit's CDIs.
+#'
+#' Over all on-form lemmas (as if every lemma were asked). A lemma first known at grid point
+#' k is missed with probability e1 exp(-rho d), d the months from that grid point to the CDI,
+#' the model's own convention (onsets before the first grid month count from it); unknown
+#' lemmas are ticked with probability e0. With rho = 0 the ticks are (1 - e1) known +
+#' e0 unknown.
+#'
+#' @param st,p as for `child_lemma_table()` (`st` needs `kp`, `dm`)
+#' @return one row per child and CDI: `i`, `cdi`, `age`, `known`, `ticked`
+expected_ticks <- function(st, p) {
+  do.call(rbind, lapply(seq_len(st$I), function(i) {
+    kp <- st$kp[[i]]
+    do.call(rbind, lapply(which(rowSums(kp) > 0), function(ci) {
+      kk <- which(kp[ci, ] == 1); d <- st$dm[[i]][ci, kk]
+      g <- st$age[i, kk]                                  # grid ages up to the CDI
+      age <- g[length(g)]
+      th <- p$xi[i] + p$kappa[i] * log((g + 0.5) / st$a0)
+      Fk <- stats::plogis(outer(st$delta_on, th, function(dl, t) t - dl))   # J x k: known by g_k
+      on <- Fk - cbind(0, Fk[, -ncol(Fk), drop = FALSE])                    # first known at g_k
+      hit <- 1 - p$e1 * exp(-p$rho * (age - g))
+      data.frame(i = i, cdi = ci, age = age, known = sum(Fk[, ncol(Fk)]),
+                 ticked = sum(on %*% hit) + p$e0 * sum(1 - Fk[, ncol(Fk)]))
+    }))
+  }))
+}
