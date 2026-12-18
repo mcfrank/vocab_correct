@@ -13,8 +13,8 @@ score_abilities <- function(delta_on, scores) {
 #' Expected off-form lemmas known at each ability.
 #'
 #' @param keep logical or 0/1 vector: which off-form lemmas to count
-off_at <- function(th_score, delta_off, s_off, keep = TRUE) {
-  vapply(th_score, function(t) sum(stats::plogis((t - delta_off) / s_off) * keep), 0)
+off_at <- function(th_score, delta_off, s_off, keep = TRUE, pi = 1) {
+  vapply(th_score, function(t) sum(pi * stats::plogis((t - delta_off) / s_off) * keep), 0)
 }
 
 #' Expected on-form count a parent reports at each ability.
@@ -78,8 +78,11 @@ sample_by_rank <- function(p, n = NULL) {
 #'   stan/vocab_lemma_conv.stan only.
 #' @param g_off_sd sd of the normal(0, .) prior of their coefficients
 #' @param fade 1: CDI misses fade with months since onset (stan/vocab_lemma_conv.stan only)
+#' @param learn 1: a learnable fraction of off-form lemmas, falling with rarity
+#'   (stan/vocab_lemma_conv.stan only); `l0_prior` (mean, sd) and `l1_sd` are its priors
 make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL, n_on = NULL,
-                            ratings = NULL, predictors = NULL, g_off_sd = 3, fade = 0) {
+                            ratings = NULL, predictors = NULL, g_off_sd = 3, fade = 0,
+                            learn = 0, l0_prior = c(3, 1.5), l1_sd = 1) {
   st <- sd$stan
   keep_on <- sample_by_rank(-st$delta_on, n_on)
   scores <- scores * length(keep_on) / st$J
@@ -106,6 +109,7 @@ make_lemma_data <- function(sd, n_top = 1000, scores = SCORES, n_off = NULL, n_o
     x_off = if (is.null(ratings)) rep(0, W) else
       aoa_feature(sd$info$lexm, ratings)[!sd$info$lexm$on_form][keep_off],
     P = length(predictors), g_off_sd = g_off_sd, fade = as.integer(fade),
+    learn = as.integer(learn), l0_prior = l0_prior, l1_sd = l1_sd,
     X_off = matrix(as.numeric(unlist(lx[keep_off, predictors])), W, length(predictors),
                    dimnames = list(NULL, predictors)),
     pA_off = by_child(st$po_pA),
@@ -175,6 +179,9 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
   if (model == "vocab_lemma_conv" && isTRUE(st$fade == 1)) {
     init$rho_par <- array(0.2, dim = 1); init$e1 <- 0.15
   }
+  if (model == "vocab_lemma_conv" && isTRUE(st$learn == 1)) {
+    init$l0_par <- array(3 + j(1), dim = 1); init$l1_par <- array(0.5, dim = 1)
+  }
   if (model == "vocab_lemma_miss") {
     init$mu_m <- -2 + j(st$C)
     init$sigma_m <- 0.5
@@ -183,7 +190,7 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
   init
 }
 
-LEMMA_SCALARS <- c("tau_off", "g_aoa", "g_off", "rho", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
+LEMMA_SCALARS <- c("tau_off", "g_aoa", "g_off", "rho", "l0", "l1", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
                    "alpha_r", "cv_f", "cv_r", "e0", "e1", "m", "sigma_m", "a_off", "beta_off",
                    "h_raw", "c_raw")
 

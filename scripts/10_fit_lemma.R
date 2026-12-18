@@ -93,6 +93,10 @@ if (nzchar(Sys.getenv("LEMMA_PREDICTORS"))) {
 }
 g_off_sd <- as.numeric(Sys.getenv("LEMMA_G_OFF_SD", "3"))
 fade <- as.integer(Sys.getenv("LEMMA_FADE", "0"))   # vocab_lemma_conv: misses fade with months since onset
+learn <- as.integer(Sys.getenv("LEMMA_LEARN", "0"))  # vocab_lemma_conv: learnable fraction of off-form lemmas
+l0_prior <- as.numeric(strsplit(Sys.getenv("LEMMA_L0_PRIOR", "3,1.5"), ",")[[1]])
+l1_sd <- as.numeric(Sys.getenv("LEMMA_L1_SD", "1"))
+if (learn == 1) cat("learnable fraction: l0 prior", l0_prior, " l1 half-normal sd", l1_sd, "\n")
 cat("difficulty predictors:", if (is.null(preds)) "none" else preds, " prior sd:", g_off_sd, "\n")
 truth <- NULL
 if (what == "sim") {
@@ -119,6 +123,9 @@ if (what == "sim") {
   if (nzchar(Sys.getenv("LEMMA_SIM_E1"))) par$e1 <- as.numeric(Sys.getenv("LEMMA_SIM_E1"))
   if (nzchar(Sys.getenv("LEMMA_SIM_RHO"))) par$rho <- as.numeric(Sys.getenv("LEMMA_SIM_RHO"))
   cat("simulated CDI misses:", par$e1, "at onset, falling by", par$rho, "per month (log)\n")
+  if (nzchar(Sys.getenv("LEMMA_SIM_L0"))) par$l0 <- as.numeric(Sys.getenv("LEMMA_SIM_L0"))
+  if (nzchar(Sys.getenv("LEMMA_SIM_L1"))) par$l1 <- as.numeric(Sys.getenv("LEMMA_SIM_L1"))
+  cat("simulated learnable fraction: plogis(", par$l0, "-", par$l1, "x rarity)\n")
   cat("simulated gamma shapes: real tokens", par$alpha, " false tokens", par$alpha_f, "\n")
   sim <- simulate_rates(load_design_rates(bv_dir), lexm, par, seed = seed,
                         null_max_age = null_max_age)
@@ -126,15 +133,17 @@ if (what == "sim") {
                        other_months = sim$other_months, min_age = min_age,
                        null_max_age = null_max_age)
   st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, ratings = ratings, predictors = preds,
-                        g_off_sd = g_off_sd, fade = fade)
+                        g_off_sd = g_off_sd, fade = fade, learn = learn, l0_prior = l0_prior,
+                        l1_sd = l1_sd)
   if (Sys.getenv("LEMMA_TRUE_PA") == "1") {
     st <- use_true_pA(st, sd, sim$truth$pA)
     cat("using the true adult word probabilities\n")
   }
   d_true <- sim$truth$delta[!sd$info$lexm$on_form][st$off_keep]
+  pi_true <- if (is.finite(par$l0)) stats::plogis(par$l0 - par$l1 * st$rar_off) else 1
   truth <- list(par = par, children = sim$truth$children,
-                off_tab = off_at(st$th_score, d_true, par$s_off),
-                top_tab = off_at(st$th_score, d_true, par$s_off, st$top),
+                off_tab = off_at(st$th_score, d_true, par$s_off, pi = pi_true),
+                top_tab = off_at(st$th_score, d_true, par$s_off, st$top, pi = pi_true),
                 rep_tab = reported_at(st$th_score, st$delta_on, par$m_miss[st$cls_on],
                                       par$e0, par$e1))
 } else {
@@ -158,7 +167,8 @@ if (what == "sim") {
   sd <- make_stan_data(lexm, bv$months, bv$cdi, bv$child_counts, bv$adult_counts, prior,
                        other_months = other, min_age = min_age, null_max_age = null_max_age, end_age = end_age)
   st <- make_lemma_data(sd, n_off = n_off, n_on = n_on, ratings = ratings, predictors = preds,
-                        g_off_sd = g_off_sd, fade = fade)
+                        g_off_sd = g_off_sd, fade = fade, learn = learn, l0_prior = l0_prior,
+                        l1_sd = l1_sd)
 }
 cat("grid months per child: median", stats::median(st$G), " max", st$Gmax,
     " children with infant months:", sum(st$N0 > 0), "\n")
@@ -193,7 +203,7 @@ if (nzchar(reuse)) {
                       model = model)
 }
 res <- c(summarise_lemma(fit), list(
-  tag = tag, kids_file = Sys.getenv("LEMMA_KIDS"), max_score = Sys.getenv("LEMMA_MAX_SCORE"), merges_file = Sys.getenv("LEMMA_MERGES"), min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), predictors_file = Sys.getenv("LEMMA_PREDICTORS"), predictors = preds, g_off_sd = g_off_sd, fade = fade, g_prior = st$g_prior, tau_prior = st$tau_prior, f1_prior = st$f1_prior,
+  tag = tag, kids_file = Sys.getenv("LEMMA_KIDS"), max_score = Sys.getenv("LEMMA_MAX_SCORE"), merges_file = Sys.getenv("LEMMA_MERGES"), min_age = min_age, null_max_age = null_max_age, aoa = Sys.getenv("LEMMA_AOA"), predictors_file = Sys.getenv("LEMMA_PREDICTORS"), predictors = preds, g_off_sd = g_off_sd, fade = fade, learn = learn, l0_prior = l0_prior, l1_sd = l1_sd, g_prior = st$g_prior, tau_prior = st$tau_prior, f1_prior = st$f1_prior,
   reused_chains = reuse, child_n = child_n, model = model, fix_s = st$fix_s, fix_f = st$fix_f, thin_from = st$thin_from, truth = truth, true_pA = Sys.getenv("LEMMA_TRUE_PA") == "1", scores = st$scores,
   lemmas = sd$info$lexm[c("lemma", "cls", "on_form", "p")], top = st$top,
   off_keep = st$off_keep, on_keep = st$on_keep,

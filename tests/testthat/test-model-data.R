@@ -402,3 +402,23 @@ test_that("simulated misses fade with months since onset", {
   par$rho <- 0
   expect_identical(simulate_rates(des, lexm, par, seed = 5)$cdi, flat$cdi)
 })
+
+test_that("simulated unlearnable off-form lemmas are never known", {
+  des <- design
+  des$other <- rbind(des$other, data.frame(child_id = c("a", "b"), age_month = 8, n_tokens = 4000))
+  par <- sim_params_rates()
+  base <- simulate_rates(des, lexm, par, seed = 7)
+  par$l0 <- -50                                  # nothing off-form is learnable
+  none <- simulate_rates(des, lexm, par, seed = 7)
+  off <- !lexm$on_form
+  expect_true(all(is.infinite(none$truth$eps[1, off])))
+  expect_true(all(is.finite(none$truth$eps[1, !off])))
+  par$l0 <- Inf                                  # the default: no draw, the old output
+  expect_identical(simulate_rates(des, lexm, par, seed = 7)$child_counts, base$child_counts)
+})
+
+test_that("the learnable fraction scales the expected off-form table", {
+  d <- c(-1, 0, 2)
+  expect_equal(off_at(c(0, 50), d, 1, pi = 1), off_at(c(0, 50), d, 1))
+  expect_equal(off_at(50, d, 1, pi = c(1, 0.5, 0.25)), 1.75)
+})

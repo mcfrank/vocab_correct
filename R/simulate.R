@@ -159,6 +159,8 @@ sim_params_rates <- function() {
     infant_real = TRUE,                     # FALSE: no real tokens in the infant months
     e0 = 0.01, e1 = 0.05, adult_sd = 0.7, p0 = 1e-4,
     rho = 0,                                # CDI misses e1 exp(-rho x months since onset)
+    l0 = Inf, l1 = 0,                       # off-form lemma learnable for a child with
+                                            #   probability plogis(l0 - l1 x rarity); Inf: all
     g_aoa = 0,                              # off-form difficulty per unit of lexm$x_aoa (if present)
     g_off = numeric(0),                     # named: off-form difficulty per unit of those columns of lexm
     m_miss = c(0, 0, 0, 0),                 # persistent CDI miss rate of a typical parent, by class
@@ -211,6 +213,10 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
     u <- stats::rnorm(1, 0, par$sd_u); v <- stats::rnorm(1, 0, par$sd_v)
     e <- stats::rlogis(W)
     known_at <- function(age) xi + kappa * log((age + 0.5) / par$a0) - delta >= s_w * e
+    if (is.finite(par$l0)) {                # unlearnable off-form lemmas are never known
+      rar <- stats::median(lexm$lp[off]) - lexm$lp
+      e[off & stats::runif(W) >= stats::plogis(par$l0 - par$l1 * rar)] <- Inf
+    }
     eps_out[[length(eps_out) + 1]] <- e
     eta_m <- 0; missed <- rep(FALSE, W)
     if (any(par$m_miss > 0)) {

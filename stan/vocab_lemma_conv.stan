@@ -23,6 +23,11 @@
 // fix_f = 1 leaves the false tokens Poisson (shape 1e6); fix_s = 1 fixes the
 // child-by-word spread of off-form lemmas at 1, the on-form value.
 // The infant months and the window draw separate gf for the same child and lemma.
+// learn = 1: an off-form lemma is learnable for a child with probability
+// pi = inv_logit(l0 - l1 * rar_off) (independently across children); one that is not is
+// never known. Its onset probabilities are pi times the usual ones, so the expected
+// off-form count stops at sum(pi) however high the ability. learn = 0: pi = 1, the old
+// model exactly.
 // Like vocab_lemma.stan, the code is whole-matrix arithmetic for stanc --O1: the terms of
 // all of a child's pairs are stacked in one matrix (a row for each pair and split j, a
 // column for each onset), and each pair's block of rows is summed. Reading single cells
@@ -126,6 +131,9 @@ data {
   vector[2] tau_prior;                   // normal prior (mean, sd) of tau_off
   vector[2] f1_prior;                    // normal prior (mean, sd) of f1, the change of the
                                          //   log false-token rate per 6 months of age
+  int<lower=0, upper=1> learn;           // 1: a learnable fraction of off-form lemmas
+  vector[2] l0_prior;                    // normal prior (mean, sd) of l0, its logit at rar_off 0
+  real<lower=0> l1_sd;                   // half-normal prior sd of l1, its fall per unit rarity
 }
 
 transformed data {
@@ -300,6 +308,8 @@ parameters {
   real<lower=0, upper=0.5> e0;
   real<lower=0, upper=0.5> e1;           // CDI miss rate (at onset, when misses fade)
   array[fade] real<lower=0> rho_par;     // fall of the miss rate per month since onset
+  array[learn] real l0_par;              // logit learnable fraction at rar_off = 0
+  array[learn] real<lower=0> l1_par;     // its fall per unit of rarity
 }
 
 transformed parameters {
@@ -310,11 +320,19 @@ transformed parameters {
   if (fix_f == 0) alpha_f = inv_square(cv_f[1]);
   real<lower=0> rho = 0;
   if (fade == 1) rho = rho_par[1];
+  real l0 = 0;                           // learn = 0: not used (every pi is 1)
+  real l1 = 0;
+  if (learn == 1) {
+    l0 = l0_par[1];
+    l1 = l1_par[1];
+  }
 }
 
 model {
   vector[W] dS = (Xa * a_off + Xar * beta_off + g_aoa * x_off + tau_off * z_off) / s_off;
   if (P > 0) dS += X_off * g_off / s_off;
+  vector[W] pi_off = rep_vector(1, W);
+  if (learn == 1) pi_off = inv_logit(l0 - l1 * rar_off);
   vector[W] ef_off = exp(Xh_off * h_raw + sigma_psi * psi_raw_off);
   vector[J] ef_on = exp(Xh_on * h_raw + sigma_psi * psi_raw_on);
   vector[W] lc_off = lp0 + Xc_off * c_raw;
@@ -354,6 +372,8 @@ model {
   } else {
     e1 ~ beta(2, 30);
   }
+  l0_par ~ normal(l0_prior[1], l0_prior[2]);
+  l1_par ~ normal(0, l1_sd);
 
   target += dot_product(n0, LF);         // infant null: coefficients of every cell
   for (i in 1:I) {
@@ -371,13 +391,14 @@ model {
     vector[W] cw = exp(lc_off + b * lpAo[i]);
     matrix[W, g1] E = exp(-alpha_r * log1p((cw / alpha_r) * R'));
     matrix[W, g] Fm = inv_logit(onesW * (th / s_off)' - dS * onesG[1:g]);
-    target += dot_product(zmask[i], log1m(rows_dot_product(Fm, E[ : , 2:g1] - E[ : , 1:g])))
+    target += dot_product(zmask[i], log1m(pi_off .* rows_dot_product(Fm, E[ : , 2:g1] - E[ : , 1:g])))
               - alpha_f * dot_product(zmask[i], log1p(lam0 / alpha_f));
     if (np > 0) {
       array[np] int ix = p_lem[ps[i]:pe[i]];
       matrix[np, g1] lam1 = cw[ix] * R';
       // log onset probability + log P(no real token | onset)
-      matrix[np, g1] Q = log(Fm[ix,  : ] * Dq[1:g, 1:g1] + onesW[1:np] * last[g, 1:g1] + 1e-12)
+      matrix[np, g1] Q = log((pi_off[ix] * onesG[1:g1]) .* (Fm[ix,  : ] * Dq[1:g, 1:g1])
+                             + onesW[1:np] * last[g, 1:g1] + 1e-12)
                          - alpha_r * log1p(lam1 / alpha_r);
       // each further real token multiplies by pr, each false token by pf; here their logs
       matrix[np, g1] La = log(lam1 + 1e-12) - log(alpha_r + lam1);
@@ -451,8 +472,10 @@ generated quantities {
     vector[W] delta_off = a_off[cls_off] + beta_off[cls_off] .* rar_off + g_aoa * x_off
                           + tau_off * z_off;
     if (P > 0) delta_off += X_off * g_off;
+    vector[W] pi_off = rep_vector(1, W);
+    if (learn == 1) pi_off = inv_logit(l0 - l1 * rar_off);
     for (s in 1:S) {
-      vector[W] pk = inv_logit((th_score[s] - delta_off) / s_off);
+      vector[W] pk = pi_off .* inv_logit((th_score[s] - delta_off) / s_off);
       off_tab[s] = sum(pk);
       top_tab[s] = dot_product(pk, top);
     }
