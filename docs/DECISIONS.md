@@ -1925,6 +1925,11 @@ rebuild without `--estimate-birth` and refit.
       (56265322 / 56265323, 10 + 10, 1 chain); recovery with e1 0.2 at onset and rho
       0.3 (`tb23_fade_sim`, two data sets, 56265324 / 56265334); real fit, single-child
       homes, v6 with merges, no predictors (`tb23_v6_single_fade`, 56265336).
+    - Exactness result: the two short sampling runs started from different random
+      inits (lp -76,532 vs -76,787 at draw 1), so they settle nothing. At one fixed point
+      on the same simulated data (`sherlock/check_fade.R`, job 56268548) the new model
+      with fading off and the old one give the same log density (-81,059.9) and the
+      same gradient for all 1,780 parameters (max difference 0).
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo
