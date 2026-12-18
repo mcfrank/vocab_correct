@@ -1898,6 +1898,33 @@ rebuild without `--estimate-birth` and refit.
       ticks nearly everything; or misses fitted per item (`vocab_lemma_miss.stan`);
       a check with `e1` fixed small; and in any case, stopping the table where the
       data stop (about 560 lemmas ticked) and calling anything above it extrapolation.
+  - **Misses that fade with knowing (Mike, 2026-12-17: "Misses fade with knowing";
+    drafted with Claude Opus 5.5).** `LEMMA_FADE=1` in `vocab_lemma_conv`: a known
+    on-form lemma goes unticked with probability e1 exp(-rho d), d the months from the
+    grid point at which it was first known to the CDI. rho is estimated, prior
+    half-normal(0, 0.5) per month; with fading on, e1 is the miss rate at onset, prior
+    beta(2, 8) (mean 0.2; beta(2, 30) as before when off). A child who has known
+    everything for a while then ticks nearly everything, so the ticked scale is no
+    longer capped below the number of words.
+    - Choice: time since onset, not the margin of ability over difficulty. Onset is
+      already in the model (the likelihood sums over it), so this needs no new latent
+      quantity. d is counted from the grid point, so it is a lower bound (onset falls
+      in the interval before), and onsets before the first grid month all count from
+      it: early words are taken as more recent than they are, which leans toward more
+      misses.
+    - Data: per child, ticked and unticked answers (lemma x CDI) and, per CDI x
+      first-known grid point, known-by-then and months since (`make_stan_data()`:
+      `tk`, `tu`, `kp`, `dm`). Tested: summed over CDIs they give the old counts
+      exactly, so `LEMMA_FADE=0` is the old likelihood. The simulator draws misses from
+      each lemma's true onset (`LEMMA_SIM_E1`, `LEMMA_SIM_RHO`). The per-child code
+      (`child_lemma_table()`) uses rho when the fit has it.
+    - Not yet: `scripts/27_admin_lollipops.R` puts the table on the ticked scale with a
+      constant e1; with fading that conversion is wrong and needs the onset spread.
+    - Runs (code copy `~/vocab-correct-tb23`, 9f0e838): exactness, new model with
+      fading off against the old one on the same simulated data, seed and inits
+      (56265322 / 56265323, 10 + 10, 1 chain); recovery with e1 0.2 at onset and rho
+      0.3 (`tb23_fade_sim`, two data sets, 56265324 / 56265334); real fit, single-child
+      homes, v6 with merges, no predictors (`tb23_v6_single_fade`, 56265336).
     - Recovery runs (code copy `~/vocab-correct-tb20`, a523cc0; same bed as
       `tb16_aoa_sim`: 500 off-form lemmas, false-token shape 2, 2 chains, depth 8,
       `owners`; simulated coefficients concreteness -1, phonemes 0.3, MLU 0.9, solo
