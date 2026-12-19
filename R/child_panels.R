@@ -355,9 +355,15 @@ plot_child_panels <- function(d, title = NULL, n_label = 12) {
 #' lemmas are ticked with probability e0. With rho = 0 the ticks are (1 - e1) known +
 #' e0 unknown.
 #'
+#' With `delta` set to other lemmas' difficulties (off-form ones), the same reporting
+#' model gives how many of those a parent would tick if they were asked.
+#'
 #' @param st,p as for `child_lemma_table()` (`st` needs `kp`, `dm`)
+#' @param delta difficulties of the lemmas to count (default: the on-form lemmas)
+#' @param w weight of each lemma (e.g. quadrature weights over a spread of difficulty)
+#' @param s child-by-word spread of those lemmas (1 on the form)
 #' @return one row per child and CDI: `i`, `cdi`, `age`, `known`, `ticked`
-expected_ticks <- function(st, p) {
+expected_ticks <- function(st, p, delta = st$delta_on, w = rep(1, length(delta)), s = 1) {
   do.call(rbind, lapply(seq_len(st$I), function(i) {
     kp <- st$kp[[i]]
     do.call(rbind, lapply(which(rowSums(kp) > 0), function(ci) {
@@ -365,11 +371,11 @@ expected_ticks <- function(st, p) {
       g <- st$age[i, kk]                                  # grid ages up to the CDI
       age <- g[length(g)]
       th <- p$xi[i] + p$kappa[i] * log((g + 0.5) / st$a0)
-      Fk <- stats::plogis(outer(st$delta_on, th, function(dl, t) t - dl))   # J x k: known by g_k
+      Fk <- stats::plogis(outer(delta, th, function(dl, t) (t - dl) / s))   # lemmas x k: known by g_k
       on <- Fk - cbind(0, Fk[, -ncol(Fk), drop = FALSE])                    # first known at g_k
       hit <- 1 - p$e1 * exp(-p$rho * (age - g))
-      data.frame(i = i, cdi = ci, age = age, known = sum(Fk[, ncol(Fk)]),
-                 ticked = sum(on %*% hit) + p$e0 * sum(1 - Fk[, ncol(Fk)]))
+      data.frame(i = i, cdi = ci, age = age, known = sum(w * Fk[, ncol(Fk)]),
+                 ticked = sum(w * (on %*% hit)) + p$e0 * sum(w * (1 - Fk[, ncol(Fk)])))
     }))
   }))
 }

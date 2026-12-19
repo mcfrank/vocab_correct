@@ -2257,3 +2257,77 @@ measures, not items, and do not transfer to this model.
   lemmas, 2 items split into two lemmas each.
 - `docs/model.qmd` / `model.pdf`: new section 1, "Where things stand", for outside
   readers (evidence for the top, what was tried, the above, hypotheses, questions).
+
+## 2026-12-19 — Outside review; artificial ceiling test; which total the table reports
+
+*Drafted with Claude Fable 5.2; not yet reviewed by a human.*
+
+- **Outside review** of `docs/model.pdf` by another model (`docs/vocabulary_estimation_review.pdf`,
+  not in the repo). Taken from it: the table's estimand (expectation over abilities given the
+  score, not one ability per score), an artificial ceiling test on Wordbank, and an extended
+  checklist as the direct measurement of the top. Already covered here: Chao / accumulation
+  curves, the hand check of rare tokens, the learnable fraction. Mike: CDI-III is being
+  revised and is a good vehicle; stopping the table at about 560 ticked is reasonable.
+- **Artificial ceiling test** (`scripts/32_ceiling_test.R`, `R/estimand.R`, tested;
+  `results/ceiling_test.csv`, `figs/ceiling_test.png`). Words & Sentences items split by Thal
+  difficulty: the easiest N are the checklist, the rest are held out and predicted from the
+  checklist score. Thal (fitted sample, 1,278 complete W&S administrations), Smith (607) and
+  Marchman (291) out of sample; 680 items, not lemmas. Predictions: the single-ability
+  inversion the table uses, E[held-out | score], E[held-out | score, age] (Thal population of
+  abilities), for the one- and two-parameter fits.
+  - **The ruler holds.** Predicted over observed held-out words, administrations with 90%+ of
+    the checklist ticked, one-parameter model, N = 200 / 340 / 480 / 580: Thal 1.00-1.04,
+    Marchman 0.99-1.03, Smith 0.90-0.94 (Smith's children tick more hard words than Thal
+    difficulties predict at every score). In the top bands of Thal (98% to all ticked) it
+    is between 2% under and 8% over (e.g. N = 340, all ticked: 318 observed, 325-328
+    predicted).
+  - With the easiest 100 as checklist the one-parameter model under-predicts (0.78-0.94); the
+    two-parameter fit repairs that in Thal and Marchman (1.02-1.04). So a saturated easy list
+    reads ability too low, not too high.
+  - Every other item by difficulty as the checklist (the hardest items on the ruler): from 90%
+    ticked up, within 2 words of observed in Thal and within 6 in the smaller samples (bands
+    of 3 to 22 administrations).
+  - The hardest items are not poorer measures: median discrimination 1.01 for the hardest 30,
+    0.97 for the next 70, 1.03 for the rest (two-parameter fit).
+  - For N of 200 or more the three estimators agree to within about 2%. With every
+    checklist item ticked the inversion has no answer (it is evaluated half a word below).
+  - Reading: hypothesis 1 of the write-up (the checklist ruler is stretched at the top) can
+    account for a few percent, not a factor of two. What this cannot test: off-form words have
+    no parent report, so their difficulty relative to the checklist (the fit's mean line) is
+    untouched by it. That is now where the top is or is not wrong.
+- **One ability per score against the expectation over abilities**
+  (`scripts/33_table_scales.R`, `results/conditional_vs_inversion.csv`). Off-form lemmas known
+  at a given on-form count known, E[off | count, age] over the inversion: 1.02 at 50, within
+  0.5% from 200 to 600, 0.97-1.00 at 630 (ages 24 and 30; the same with the population moved
+  up one logit). The count of 635 lemmas pins ability to about 0.3-0.5 logits and the
+  population at 30 months is wide (mean 3.2, sd 2.3), so 6.5 is 1.4 sd up. The expectation is
+  the right definition and is finite at a full checklist; it does not lower the top.
+- **Which total** (`results/table_scales.csv`; fitted children's ability paths,
+  `expected_ticks()` extended to other lemma sets). At a given number of on-form lemmas
+  ticked: production = on-form known + off-form known; mixed = ticked + off-form known (what
+  the per-CDI figures draw); report = ticked + off-form lemmas a parent would tick if asked
+  (the fit's miss model applied to off-form lemmas).
+
+  | ticked | 50 | 100 | 200 | 300 | 400 | 500 | 560 |
+  |---|---|---|---|---|---|---|---|
+  | production, fading misses (`tb25_s1`) | 178 | 334 | 632 | 955 | 1,327 | 1,848 | 2,439 |
+  | production, constant misses (`tb21_base3`) | 122 | 246 | 502 | 783 | 1,127 | 1,641 | 2,235 |
+  | report, fading | 123 | 243 | 490 | 764 | 1,099 | 1,576 | 2,105 |
+  | report, constant | 119 | 237 | 478 | 744 | 1,069 | 1,555 | 2,118 |
+
+  - **On the report scale the two miss models agree within 4% at every score; on the
+    production scale they differ by 9-46%.** The data fix how off-form tokens go with ticks.
+    How many words lie behind a tick is the miss model's answer (fading: a third of known
+    on-form lemmas unticked at 50 ticked, 7% at 560; e1 0.47 at onset, rho 0.38), and that
+    rests on tokens seen before ticks in 11 children, where rare tokens of unticked lemmas
+    were real 66% of the time in the hand check.
+  - Off-form lemmas are missed more than on-form ones at the top (16% against 7% at 560
+    ticked): they were learned more recently. Assumes parents report off-form words as they
+    do checklist words.
+  - The difficulties are fitted to ticks (accelerating accumulator, no miss layer) and the
+    model then puts misses on top, so its ability scale sits above Wordbank's (0.55 logits at
+    300 ticked, 0.45 at 560, fading against constant). A population of abilities taken from
+    Wordbank is on the tick scale and cannot be used as it is with the model's abilities.
+  - **The steep part starts below 560 ticked.** 560 ticked is 591-603 known (ability 3.9-4.3),
+    off-form 1,645-1,836 known. The 11 single-child homes have 44 W&S-sized CDIs: 11 above 400
+    lemmas ticked (7 children), 4 above 500 (3 children), 3 above 560, the most 591.

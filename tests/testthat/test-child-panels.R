@@ -126,4 +126,15 @@ test_that("expected_ticks: constant misses without fading, fewer misses with it"
   e2 <- expected_ticks(st, p2)
   expect_equal(e2$known, e$known)
   expect_true(all(e2$ticked >= e$ticked - 1e-9))
+  # other lemmas: the defaults spelled out change nothing; weights and spread enter as stated
+  expect_equal(expected_ticks(st, p2, st$delta_on, rep(1, st$J), 1), e2)
+  half <- expected_ticks(st, p2, st$delta_on, rep(0.5, st$J))
+  expect_equal(half[c("known", "ticked")], 0.5 * e2[c("known", "ticked")])
+  hard <- expected_ticks(st, p2, st$delta_on + 2)
+  expect_true(all(hard$known < e2$known))
+  hit <- function(x) (x$ticked - p2$e0 * (st$J - x$known)) / x$known         # share of known ticked
+  expect_true(all(hit(hard) <= hit(e2) + 1e-9))                               # newer words, more misses
+  wide <- expected_ticks(st, p, rep(0, 3), s = 2)
+  th <- p$xi[wide$i] + p$kappa[wide$i] * log((wide$age + 0.5) / st$a0)
+  expect_equal(wide$known, 3 * stats::plogis(th / 2))
 })
