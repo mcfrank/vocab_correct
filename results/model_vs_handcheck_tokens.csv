@@ -1,0 +1,17 @@
+"fit","set","coded","model","pairs_used"
+"Fading misses (tb25_s1)","all",0.747352496217852,0.439826583078872,408
+"Fading misses (tb25_s1)","off-form",0.746031746031746,0.370020722358951,257
+"Fading misses (tb25_s1)","ticked",0.815950920245399,0.759712610066318,84
+"Fading misses (tb25_s1)","unticked",0.658333333333333,0.293734907023653,67
+"Fading misses (tb25_s1)","high scorers",0.82636655948553,0.587045312072851,220
+"Fading misses (tb25_s1)","low scorers",0.677142857142857,0.263288869920839,188
+"Fading misses (tb25_s1)","one token",0.711048158640227,0.413104834002555,297
+"Fading misses (tb25_s1)","two tokens",0.788961038961039,0.475575950086378,111
+"Constant misses (tb21_base3)","all",0.747352496217852,0.377130317547827,408
+"Constant misses (tb21_base3)","off-form",0.746031746031746,0.31584079749363,257
+"Constant misses (tb21_base3)","ticked",0.815950920245399,0.717430324490951,84
+"Constant misses (tb21_base3)","unticked",0.658333333333333,0.173707612877808,67
+"Constant misses (tb21_base3)","high scorers",0.82636655948553,0.521833157557442,220
+"Constant misses (tb21_base3)","low scorers",0.677142857142857,0.203609539061723,188
+"Constant misses (tb21_base3)","one token",0.711048158640227,0.347607020409578,297
+"Constant misses (tb21_base3)","two tokens",0.788961038961039,0.416627701557109,111

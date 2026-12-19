@@ -2386,3 +2386,97 @@ measures, not items, and do not transfer to this model.
   Not proposed, because of the selection.
 - **For the CDI-III revision**: what would test the rest is a random sample of off-form
   lemmas stratified by frequency, weighted beyond rank 2,000, not words chosen as likely.
+
+## 2026-12-19 — The fit against the hand check, pair by pair; what the CDI-III lists cover
+
+*Drafted with Claude Fable 5.2; not yet reviewed by a human.*
+
+### The fit's reading of rarely caught words against the coders'
+
+- **Why**: the hand check (2026-12-17) coded whether the child said the word for 507
+  child x lemma pairs with one or two accepted tokens. The fit has its own answer for the
+  same pairs. Until now the two were compared only as overall shares (the fit calls 40-50%
+  of off-form tokens false at 17-26 months; coders 25% for rare lemmas).
+- **Method** (`scripts/35_model_vs_handcheck.R`; `real_split()` in `R/counts.R` and
+  `child_lemma_table(detail = TRUE)`, both tested; `results/model_vs_handcheck*.csv`). For
+  each sampled pair, the probability of each number of real tokens given the pair's tokens
+  and, on-form, the CDI answers. Point values of the parameters (the sampler's files are on
+  Sherlock). 408 of the 507 pairs are used: the fit sees fewer tokens in 30 (the sample
+  counted from 12 months, the fit from 17) and more in 69. The coded rates are for all 507,
+  and exist only as group totals.
+- **Result**: share of tokens that are the child saying the word.
+
+  | | coded | fading fit (tb25_s1) | constant fit (tb21_base3) |
+  |---|---|---|---|
+  | all | 0.75 | 0.44 | 0.38 |
+  | off-form | 0.75 | 0.37 | 0.32 |
+  | ticked | 0.82 | 0.76 | 0.72 |
+  | unticked | 0.66 | 0.29 | 0.17 |
+  | high scorers | 0.83 | 0.59 | 0.52 |
+  | low scorers | 0.68 | 0.26 | 0.20 |
+
+  One-token pairs, coded against the fading fit: low scorers, off-form 0.64 against 0.15
+  (115 pairs coded, 92 used), unticked 0.71 against 0.20 (38, 28), ticked 0.55 against 0.79
+  (33, 20); high scorers, off-form 0.79 against 0.50 (107, 100), unticked 0.65 against 0.43
+  (20, 19), ticked 0.85 against 0.77 (40, 38).
+- **Reading**:
+  - The fit's real share follows its belief that the child knows the word (pairs' mean
+    probability known, fading fit: low scorers' off-form 0.19, high scorers' 0.77), because
+    a token of a word the child does not know can only be false. The coders' share hardly
+    depends on the word group for low scorers (0.55 ticked, 0.71 unticked, 0.64 off-form).
+  - So the fit has no place for a child saying a word that the ability scale, or the
+    parent, says they do not have. The coders found an adult had just said the word in 23%
+    of the true tokens.
+  - Coders agree poorly (kappa 0.47; 64% if both must agree, 84% if either). The gap for
+    low scorers' off-form and unticked words (0.15-0.20 against 0.64-0.71) is well outside
+    that. The reversal for low scorers' ticked words (0.79 against 0.55, 33 pairs) is not.
+  - Direction: the fit discards rare tokens the coders accept, most at low scores, so where
+    the transcripts can see, it undercounts. This agrees with the types-given-tokens test
+    (children's tokens cover 1.4-1.7 times the distinct off-form lemmas the fit expects) and
+    with the checked richness sitting above the model at low scores. Nothing here lowers
+    the top.
+  - Not the same question: the coders judged "said the word here"; the table counts words
+    a parent would report. A word said once after an adult may be neither known nor ticked.
+- **What it picks for a misspecified simulation**: children who also say words they do not
+  yet know (repeats and one-offs, at a rate that does not depend on ability), fitted with the
+  current model. Does the off-form total move, and which way? Not run.
+
+### What the CDI-III lists cover
+
+- Mike (2026-12-19): the revised form is the CDI-IIIR; a study with it will take months, so
+  this is planning, not a short-term fix. The lists are in the public web-cdi repo
+  (`webcdi/cdi_form_csv/cdi_forms/`): original CDI-III (100 words), CDI-IIIR (210 words,
+  January 2025), CDI-IIIR v2 (100 words, February 2025). The forms are copyrighted: they are
+  read from the web-cdi checkout, word-level output stays in `data/cdi3/` (git-ignored), and
+  only counts are here (`scripts/36_cdi3_coverage.R`, `results/cdi3_coverage.csv`).
+  Not known: whether either revision is final and whether v2 replaces the 210-word list.
+
+  | list | words | on-form | off-form | not in lexicon | off-form by rank: to 500 | to 1,000 | to 2,000 | to 3,000 | beyond |
+  |---|---|---|---|---|---|---|---|---|---|
+  | CDI-III | 100 | 50 | 47 | 3 | 22 | 12 | 10 | 2 | 1 |
+  | CDI-IIIR | 210 | 59 | 144 | 7 | 58 | 25 | 29 | 16 | 16 |
+  | CDI-IIIR v2 | 100 | 29 | 66 | 5 | 27 | 10 | 12 | 6 | 11 |
+  | off-form lexicon | | | 5,064 | | 499 | 498 | 1,012 | 986 | 2,069 |
+
+- **The TEDS age-3 list is the original CDI-III** (87 lemmas shared, 44 of the off-form
+  ones). The check above was therefore the CDI-III check.
+- **The revised lists reach the rare words**: 32 off-form lemmas beyond rank 2,000 on the
+  210-word list (17 on v2), against 3 on the original; 11 of the 144 were on the TEDS list.
+  They are chosen by topic (body, food, quantity, thinking; 103 of the 144 are predicates),
+  not at random.
+- **The fit's predictions, written before any CDI-IIIR data were seen**
+  (`data/cdi3/cdi3_words.csv`): the 144 off-form words are known by 6% / 20% / 43% of
+  children at 300 / 500 / 600 on-form lemmas known; the 32 beyond rank 2,000 by 0% / 3% /
+  12%.
+- **Design notes for the plan** (nothing decided):
+  - Parent report on a random sample of off-form lemmas, stratified by frequency, is a
+    direct survey estimate of the off-form total at each score: band size times the share
+    ticked, summed. It gives the table on the parent-report scale with no production model.
+    With the fit's own word spread, 200 random words measure a child group's off-form total
+    to about 10% (se 66 at 473, 96 at 1,015, 121 at 1,801); 40 words a band gives the same.
+  - It needs the Words & Sentences score from the same children (24-36 months), or the
+    link through shared words that the TEDS check used.
+  - The lexicon's lemmas need screening before parents see them, and a few words from
+    beyond the lexicon's frequency cut would show whether the total converges.
+  - Open: whether Web-CDI already holds CDI-IIIR administrations. If it does, the TEDS
+    analysis runs on them as they are.

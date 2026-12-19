@@ -138,3 +138,15 @@ test_that("expected_ticks: constant misses without fading, fewer misses with it"
   th <- p$xi[wide$i] + p$kappa[wide$i] * log((wide$age + 0.5) / st$a0)
   expect_equal(wide$known, 3 * stats::plogis(th / 2))
 })
+
+test_that("detail returns the onset probabilities behind post", {
+  dd <- child_lemma_table(st, p, 1, detail = TRUE)
+  o <- attr(dd, "onset")
+  expect_equal(dim(o), c(72, st$G[1] + 1))
+  expect_equal(rowSums(o), rep(1, 72))
+  expect_equal(rowSums(o[, seq_len(attr(dd, "k")), drop = FALSE]), dd$post)
+  expect_equal(dim(attr(dd, "lam1")), dim(o))
+  expect_true(all(attr(dd, "lam1")[, ncol(o)] == 0))     # never known: no real tokens
+  expect_null(attr(d, "onset"))
+  expect_equal(dd$post, d$post)
+})

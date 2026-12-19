@@ -90,11 +90,14 @@ months_prediction <- function(st, p, i, ages, N) {
 #' @param i which child (row of `st`)
 #' @param k grid month at which knowledge is evaluated; default: the last CDI
 #' @param thin_from as in `two_stream_lpmf()`
+#' @param detail also return, as attributes, `onset` (lemmas x candidate onsets: each
+#'   onset's probability given the tokens and CDI answers; the last column is "not by the
+#'   end of the grid") and `lam1` (expected real tokens under each onset)
 #' @return data frame, on-form lemmas first then off-form, in the order of `st`:
 #'   `on_form`, `cls`, `pA` (adult share), `K` (child-labelled tokens in the window),
 #'   `lam0` (expected false tokens), `asked` and `produces` (CDI at grid month `k`),
 #'   `prior`, `post`. Attributes: `age`, `k`.
-child_lemma_table <- function(st, p, i, k = NULL, thin_from = 100) {
+child_lemma_table <- function(st, p, i, k = NULL, thin_from = 100, detail = FALSE) {
   g <- st$G[i]; g1 <- g + 1
   ages <- st$age[i, seq_len(g)]
   th <- p$xi[i] + p$kappa[i] * log((ages + 0.5) / st$a0)
@@ -146,8 +149,13 @@ child_lemma_table <- function(st, p, i, k = NULL, thin_from = 100) {
   d$prior <- Fk[, k]
   d$post <- rowSums(pr[, seq_len(k), drop = FALSE]) / rowSums(pr)
   d$produces[!d$asked] <- NA
-  structure(d[c("on_form", "cls", "pA", "K", "lam0", "asked", "produces", "prior", "post")],
-            age = ages[k], k = k)
+  out <- structure(d[c("on_form", "cls", "pA", "K", "lam0", "asked", "produces", "prior", "post")],
+                   age = ages[k], k = k)
+  if (detail) {
+    attr(out, "onset") <- pr / rowSums(pr)
+    attr(out, "lam1") <- lam1
+  }
+  out
 }
 
 #' Posterior means of `child_lemma_table()` over draws.

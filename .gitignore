@@ -37,3 +37,6 @@ docs/NOTES_private.md
 figs/children/
 docs/.quarto/
 data/childes_child_month_stem.csv
+
+# Copyrighted CDI forms (word lists read from a web-cdi checkout) and word-level results on them
+data/cdi3/

@@ -45,3 +45,17 @@ two_stream_lpmf <- function(K, lam0, lam1, alpha_f, alpha_r, thin_from = Inf) {
       max(x) + log(sum(exp(x - max(x))))
   }, 0)
 }
+
+#' How a pair's tokens split between real and false, given how many there are.
+#'
+#' @param K the count (one positive integer); every split is computed, so keep it small
+#' @param lam0,lam1,alpha_f,alpha_r as for `two_stream_lpmf()`
+#' @return matrix with a row for each number of real tokens j = 0..K and a column for
+#'   each element of `lam1`: P(j real | K tokens)
+real_split <- function(K, lam0, lam1, alpha_f, alpha_r) {
+  j <- 0:K
+  lp <- vapply(lam1, function(l1) stats::dnbinom(j, size = alpha_r, mu = l1, log = TRUE),
+               numeric(K + 1)) + stats::dnbinom(K - j, size = alpha_f, mu = lam0, log = TRUE)
+  w <- exp(lp - rep(apply(lp, 2, max), each = K + 1))
+  w / rep(colSums(w), each = K + 1)
+}

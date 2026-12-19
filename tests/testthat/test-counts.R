@@ -61,3 +61,20 @@ test_that("the thinned sum for heavy counts is close to the full sum", {
   # Poisson streams: the split is as sharp as it gets
   expect_lt(max(abs(mapply(err, g$K, g$f0, g$f1, 1e6, 1e6))), 1e-2)
 })
+
+test_that("real_split is Bayes' rule over the splits of a pair's tokens", {
+  lam0 <- 0.3; lam1 <- c(0, 0.2, 5); af <- 2; ar <- 0.6
+  r <- real_split(2, lam0, lam1, af, ar)
+  expect_equal(dim(r), c(3, 3))
+  expect_equal(colSums(r), rep(1, 3))
+  expect_equal(r[, 1], c(1, 0, 0))                       # word not known: every token false
+  by_hand <- dnbinom(0:2, size = ar, mu = 0.2) * dnbinom(2:0, size = af, mu = lam0)
+  expect_equal(r[, 2], by_hand / sum(by_hand))
+  expect_gt(r[3, 3], r[3, 2])                            # more real tokens expected, more real
+  # the normalising constant is the count's probability
+  expect_equal(log(sum(by_hand)), two_stream_lpmf(2, lam0, 0.2, af, ar), tolerance = 1e-8)
+  # one token, by simulation
+  set.seed(1); n <- 4e5
+  a <- rnbinom(n, size = ar, mu = 0.2); b <- rnbinom(n, size = af, mu = lam0)
+  expect_equal(real_split(1, lam0, 0.2, af, ar)[2, 1], mean(a[a + b == 1]), tolerance = 0.02)
+})
