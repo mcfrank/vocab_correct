@@ -2378,7 +2378,7 @@ measures, not items, and do not transfer to this model.
   so its rare words are rare words children say. The test could have shown the line too easy
   and did not; it cannot show the line too hard.
 - **What it does not reach**: 32 of the 47 words are among the 1,000 commonest off-form
-  lemmas and 6 are beyond rank 2,000. At 630 known, 1,339 of the fit's 2,797 off-form lemmas
+  lemmas and 6 are beyond rank 2,000. At 630 known, 1,334 of the fit's 2,797 off-form lemmas
   come from beyond rank 2,000. Also: the comparison takes parents to miss off-form words as
   they miss checklist words of the same difficulty, and age 3 is beyond the table's ages.
 - If the whole line moved by -0.71, off-form lemmas at 300 / 500 / 560 ticked would be 590 /
