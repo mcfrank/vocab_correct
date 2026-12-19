@@ -2192,3 +2192,19 @@ measures, not items, and do not transfer to this model.
     difficulty distribution), and the 500-lemma recovery shows little power, so "21% of
     median-rarity lemmas learnable" is not to be read literally. Untested: recovery on the
     full lexicon; whether the cap survives a model where rare-word input is bursty.
+
+## 2026-12-18 — s_off fixed at 1 (Mike: "Pin down s_off")
+
+- **What s_off is**: the slope linking off-form knowledge to checklist ability, off-form
+  plogis((theta - delta) / s_off); on-form lemmas have 1. It is what separates the two modes
+  of tb21 and tb23 (about 1.0 with the higher lp, about 2.0 with the lower). The learnable
+  fit put it at 0.86 in a single mode.
+- **Choice**: fix it at 1 (`LEMMA_FIX_S=1`, already in the model): one shared scale for
+  checklist and off-form lemmas. Not a stronger prior or an ability-varying slope: fixing is
+  the existing switch, and the free estimate in the better mode is already about 1, so this
+  mostly removes the poorer mode rather than imposing a new value.
+- **Runs** (tb25, `~/vocab-correct-tb25`, copy of tb24 with its compiled model; code
+  unchanged): real data, single-child homes, v6 with merges, fading misses on;
+  `tb25_v6_single_fade_s1` (56400588, no learnable fraction) and
+  `tb25_v6_single_fade_learn_s1` (56400589, with it). Questions: does fading alone converge
+  once the mode is removed, and what is its table; does l0 stay low when s_off cannot move.
