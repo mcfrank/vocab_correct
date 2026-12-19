@@ -2336,3 +2336,53 @@ measures, not items, and do not transfer to this model.
   beside it, with their dependence on the miss model stated. Not yet done: the table and
   figures still draw the mixed total (`scripts/27_admin_lollipops.R`), and tables are in
   on-form lemmas, not raw scores.
+
+## 2026-12-19 — Off-form difficulties against parent report: the TEDS age-3 checklist
+
+*Drafted with Claude Fable 5.2; not yet reviewed by a human.*
+
+- **Why**: with the checklist ruler cleared (above), what can still make the top wrong is
+  where the fit puts off-form lemmas on the checklist's difficulty scale. Wordbank has parent
+  report on off-form words: the TEDS 100-word checklist at age 3 (English (British) "TEDS
+  Threes", Dale et al. 2003, CC-BY; v3.5), 10,858 complete forms, ages mostly 34-37 months,
+  median score 64.
+- **Method** (`scripts/34_teds_threes.R`, `R/rasch.R` tested; item totals and score counts in
+  `data/teds_threes_{items,scores}.csv`; `results/teds_threes_*.csv`, `figs/teds_threes.png`).
+  Difficulties of the 100 words by conditional maximum likelihood (no assumption about
+  abilities). 45 words are on-form lemmas, 47 off-form, 8 left out (multi-word, British-only
+  or not identifiable). The on-form words put TEDS on the Words & Sentences scale with one
+  shift. Each off-form word's difficulty on that scale is compared with the fit's mean line
+  for its class and rarity (`tb25_s1`; `tb21_base3` has the same line, a_off 5.62 / 7.07
+  against 5.64 / 7.08, so the line does not depend on the miss model).
+- **Link**: shift 2.50; the two sets of difficulties have the same spread (sd 1.42 and 1.37)
+  and correlate 0.68, residual sd 1.11. So a word's difficulty moves by about a logit between
+  American children at 16-28 months and British three-year-olds; the shift itself is good to
+  about 0.17.
+- **Result**: TEDS minus the model's line, in logits (se includes the link).
+
+  | off-form words | n | TEDS - model line | se |
+  |---|---|---|---|
+  | all | 47 | -0.71 | 0.30 |
+  | commoner half | 23 | 0.01 | 0.35 |
+  | rarer half | 24 | -1.39 | 0.37 |
+  | nouns | 29 | -0.42 | 0.37 |
+  | other classes | 18 | -1.16 | 0.41 |
+  | without pavement, trolley, football | 44 | -0.50 | 0.29 |
+
+  TEDS difficulty correlates 0.61 with the line and 0.72 with the fit's own estimate for each
+  lemma (line plus the lemma's deviation; mean difference -0.60): the lemma-level estimates
+  from tokens carry information that parent report confirms.
+- **Reading**: nothing here says the fit makes off-form lemmas too easy. For the commoner
+  words it agrees with parent report; for the rarer ones the fit has them harder than parents
+  report. The second is what selection would produce: the list was written for three-year-olds,
+  so its rare words are rare words children say. The test could have shown the line too easy
+  and did not; it cannot show the line too hard.
+- **What it does not reach**: 32 of the 47 words are among the 1,000 commonest off-form
+  lemmas and 6 are beyond rank 2,000. At 630 known, 1,339 of the fit's 2,797 off-form lemmas
+  come from beyond rank 2,000. Also: the comparison takes parents to miss off-form words as
+  they miss checklist words of the same difficulty, and age 3 is beyond the table's ages.
+- If the whole line moved by -0.71, off-form lemmas at 300 / 500 / 560 ticked would be 590 /
+  1,220 / 1,610 instead of 450 / 987 / 1,336 (tick scale, `results/teds_threes_table.csv`).
+  Not proposed, because of the selection.
+- **For the CDI-III revision**: what would test the rest is a random sample of off-form
+  lemmas stratified by frequency, weighted beyond rank 2,000, not words chosen as likely.
