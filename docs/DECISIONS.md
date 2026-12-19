@@ -2233,3 +2233,27 @@ measures, not items, and do not transfer to this model.
     basin. If so, the data do not ask for the fraction, and the halved table top is not
     supported. Check: start fraction chains in the better mode with l0 high and see
     whether they stay.
+
+## 2026-12-19 — Where the top comes from; LEVANTE check; write-up for outside readers
+
+- Mike: the learnable-fraction result is a local mode ("we know the answer"); the test
+  from a good start was not run.
+- `scripts/31_levante_difficulty.R` (fit `tb25_s1`, posterior medians):
+  - **Spread vs ability.** Holding the fitted mean line and changing only tau_off
+    (3.41 / 2.5 / 1.5), off-form at 50 known is 77 / 33 / 13, at 300 450 / 297 / 180,
+    at 630 2,797 / 2,833 / 2,867. The spread sets the low end; the top is set by the
+    ability at the top scores (2.0 / 2.9 / 4.2 / 6.5 at 500 / 550 / 600 / 630 of 635).
+    Plug-in with tau 3.41 reproduces the fit's table (77 vs 78 ... 2,797 vs 2,784).
+  - **LEVANTE** (en-US vocab, Rasch, registry v3.0, from levante-analysis'
+    `levante_data_latest__v5_56__items.rds`): 96 of 157 items in the lexicon (17 on-form,
+    85 nouns). Nouns: difficulty on rarity slope 0.37 (se 0.09), residual sd 1.34,
+    R2 0.18, no curvature (quadratic -0.03, se 0.04). Residual sd in rarity units 3.6,
+    against 2.6 for the model's off-form nouns and 1.6 for the CDI nouns (Wordbank). No
+    scale link: LEVANTE on Wordbank difficulty for the 17 shared items, slope 0.12
+    (se 0.14). In-lexicon items reach rarity ~2 of the lexicon's 7.8. Per-item file in
+    `data/levante/` (git-ignored); figure `figs/spread_sensitivity_levante.png` has no word
+    labels.
+- 680 W&S items -> 635 lemmas: 13 items without a single lemma, 62 items sharing 28
+  lemmas, 2 items split into two lemmas each.
+- `docs/model.qmd` / `model.pdf`: new section 1, "Where things stand", for outside
+  readers (evidence for the top, what was tried, the above, hypotheses, questions).

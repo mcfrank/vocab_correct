@@ -1,7 +1,7 @@
 ---
 title: "The word-level vocabulary model"
 subtitle: "Generative process, likelihood and derived quantities"
-date: 2026-12-09
+date: 2026-12-19
 format:
   typst:
     toc: true
@@ -14,19 +14,197 @@ format:
     fontsize: 10.5pt
 ---
 
-*Drafted with Claude Fable 5.2 from the code; not yet reviewed by a human.*
+*Model description (sections 2 to 9) drafted with Claude Fable 5.2 from the code,
+2026-12-09; status section (section 1) drafted with Claude Opus 5.5, 2026-12-19. Not
+yet reviewed by a human.*
 
 This describes `stan/vocab_lemma_conv.stan` and the data that `R/model_data.R` and
 `R/fit_lemma.R` build for it. Where this file and the code disagree, the code is right.
 `docs/MODEL.md` describes the earlier model (`stan/vocab_lemma.stan`), which differs in
-how token counts are modelled (@sec-counts).
+how token counts are modelled (@sec-counts). The full log of runs and decisions is
+`docs/DECISIONS.md`.
 
-**Status (2026-12-09).** On simulated data with 657 on-form and 500 off-form lemmas this
-model recovers a known score-to-total table, also with estimated adult word shares. The
-fit to the 34 BabyView children is not a usable table yet: it is far above two outside
-checks at low scores (@sec-tail). A variant with persistent CDI misses
-(`stan/vocab_lemma_miss.stan`) is being tested and is not described here. See
-`docs/DECISIONS.md`. Figures are drawn by `scripts/17_model_figures.R`.
+# Where things stand (2026-12-19) {#sec-status}
+
+## The goal and the bottom line
+
+We want a table that turns a child's CDI Words & Sentences score into an estimate of
+the child's total productive vocabulary, updating Mayor & Plunkett (2011). The model
+(sections 2 to 9) is calibrated on BabyView children who have both CDIs and
+transcripts of their home speech. It learns how off-checklist words relate to
+checklist ability from the transcripts, and then sums over a 5,064-lemma lexicon.
+
+**Bottom line.** The model recovers known tables on simulated data. On the real
+children, its table looks plausible up to about 500 checklist lemmas. Above that it
+climbs steeply, to about 2,800 off-form lemmas (3,400 in all) at 630 checklist lemmas
+known. That is the size of the only published productive count at age 6.
+Nothing in our own data rules this out, and nothing confirms it. We would like outside
+views on whether the top is wrong, and if so why.
+
+## The current data and fits
+
+- **Children:** 11 BabyView children from single-child homes (v6 export). Homes with
+  siblings were dropped because the speech recogniser attributes siblings' speech to the
+  target child. They have 68 CDIs (Words & Gestures and Words & Sentences) and
+  monthly transcripts.
+- **Lexicon:** 635 on-form lemmas and 5,064 off-form lemmas (CHILDES input lemmas, no
+  proper names). The 680 Words & Sentences items become 635 lemmas: 13 items have no
+  single lemma (compounds such as *living room*, names, routines such as *so big!*);
+  62 items share 28 lemmas (*am/are/be/is/was/were*, *I/me*, *chicken (animal)/(food)*,
+  and so on); two items count as two lemmas each (*inside/in*, *soda/pop*). So
+  Mayor & Plunkett's raw 50 / 300 / 630 are about 48 / 289 / 592 lemmas.
+- **Model choices since the 2026-12-09 draft below:**
+  - **CDI misses fade with time since the word was learned** (`LEMMA_FADE`). A known
+    word goes unticked with probability $e_1 e^{-\rho d}$, where $d$ is the number of
+    months since onset. Fitted: $e_1 \approx 0.46$ at onset, $\rho \approx 0.38$ per
+    month.
+  - **The off-form slope $s_{\mathrm{off}}$ is fixed at 1**, as on the form.
+  - **Optional fits:** difficulty predictors other than frequency, and a learnable
+    fraction (below).
+- **Sampling problem:** the real fits are bimodal. The two modes differ in the shape of
+  the false-token counts ($\alpha_f$ 0.36 vs 1.5) and the frequency exponent of real
+  tokens ($b$ 0.96 vs 0.81). The better mode is about 130 to 300 log-density units
+  higher, and its table is the one reported.
+
+## Why we think the top is off {#sec-status-evidence}
+
+There is no ground truth for productive vocabulary at 2 to 3 years, so the evidence is
+indirect.
+
+1. **Against published estimates (@fig-bigger).** The model's top children at 2.3 to
+   2.7 years (2,300 to 2,600 lemmas in all) sit at Smith's (1926) figure for age 6
+   (2,562; not verified against the source). That is about half of German first
+   graders' *receptive* lemma count. Most model points at 2 to 2.7 years (1,000 to
+   1,600) are above Smith's 3-year figure (896) and Hart & Risley's 3-year range
+   (525 to 1,116). None of these is a strong anchor: Smith is a 1926 dictionary
+   sample, Hart & Risley is a floor from recordings, and later estimates are receptive
+   or in other units.
+2. **Against the transcripts and Mayor & Plunkett (@fig-lollipops).** Each CDI has one
+   stalk, from the lemmas ticked to the model's total. Up to about 450 lemmas ticked,
+   the model is at or below a transcript-based richness estimate (median ratio 0.6
+   to 0.9). Above that, it pulls away to 2,300 to 2,600, against about 1,800 from Mayor &
+   Plunkett at raw 630. Only 7 of 113 Words & Sentences CDIs in the export have raw
+   550+. The top of the table is extrapolation.
+3. **The transcripts cannot settle it.** Given each child's token volume, the
+   transcripts contain *more* distinct off-form lemmas than the model expects: 1.4 to
+   1.7 times as many at 17 to 26 months. So where the recordings can see, they push the
+   count up, not down. What they cannot see is lemmas too rare to be recorded, and
+   those make up the top.
+
+![Our children at each CDI against published vocabulary estimates. Grey: lemmas ticked; orange: plus off-form lemmas heard twice or more; blue: plus the model's imputed off-form lemmas (two variants of the miss model).](model_figs/bigger_curve.png){#fig-bigger width=100%}
+
+![Total lemmas at each CDI, single-child homes. One stalk per CDI from lemmas ticked (grey) through lemmas heard (orange) to the model's total (blue). Grey line and band: the fit's table. Purple: Mayor & Plunkett's correction at raw 50 / 300 / 630. Green: the Speechome child's word births. Left: constant CDI misses; right: misses that fade with time since learning.](model_figs/admin_lollipops_tb23.png){#fig-lollipops width=100%}
+
+## What we have tried
+
+Off-form lemmas known at three checklist scores (on-form lemmas *known*, not ticked),
+posterior medians. Fits marked † did not converge (the two modes above), so their
+numbers pool both modes.
+
+| fit | what changed | at 50 | at 300 | at 630 |
+|:------|:----------|--:|--:|--:|
+| `tb11_real` | 34 children incl. sibling homes, earlier counts | 182 | 628 | 1,860 |
+| `tb21_base3` | 11 single-child homes, lemma merges (baseline) | 78 | 449 | 2,805 |
+| `tb21_pred` | adds concreteness, phonemes, MLU and other predictors | 230 | 871 | 3,218 |
+| `tb22_cap400` | baseline fit only to CDIs with ≤ 400 lemmas ticked | 132 | 535 | 2,535 |
+| `tb23_fade` † | CDI misses fade with time since learning | 129 | 534 | 2,584 |
+| `tb25_s1` † | fading, $s_{\mathrm{off}}$ fixed at 1 (3 of 4 chains in the better mode) | 78 | 438 | 2,784 |
+| `tb24_learn` | fading, plus a learnable fraction falling with rarity | 149 | 522 | 1,355 |
+| `tb25_learn_s1` | the same, $s_{\mathrm{off}} = 1$ | 151 | 529 | 1,402 |
+
+- **Ceiling of the CDI.** With a constant miss rate, a child who knows every on-form
+  lemma is expected to tick only about 600 of them. So ticked counts near 600 force
+  extreme abilities. Misses that fade with knowing fix that mechanism but leave the
+  top where it was. Fitting only CDIs up to 400 ticked gives nearly the same top
+  (2,535), so the top is not driven by the few high CDIs.
+- **A learnable fraction.** The fraction is $\pi = \mathrm{logit}^{-1}(l_0 - l_1
+  \cdot \text{rarity})$, the share of off-form lemmas a child could know at all,
+  falling with rarity. It halves the top (about 1,400). But those chains sit about 150
+  log-density units *below* the better mode of the model without the fraction. The
+  model without the fraction is nested inside it (large $l_0$), so this is most likely
+  a local mode, not evidence for a fraction.
+
+## Where the top comes from (new, 2026-12-19) {#sec-status-new}
+
+The table at score $s$ is the off-form difficulty distribution summed against one
+ability, $\theta^*_s$ (section 7). Two things could make the top too big:
+
+- the difficulty of the rare tail could be wrong: its mean line, or the word-to-word
+  spread $\tau$ around it;
+- or the ability $\theta^*_s$ at the top scores could be wrong.
+
+@fig-spread (A) holds the fitted mean line $a_c + \beta_c \cdot \text{rarity}$ and
+varies only $\tau$ (an illustration, not a refit):
+
+| $\tau$ | at 50 | at 300 | at 500 | at 600 | at 630 |
+|:--|--:|--:|--:|--:|--:|
+| 3.41 (fitted) | 77 | 450 | 986 | 1,778 | 2,797 |
+| 2.5 | 33 | 297 | 792 | 1,643 | 2,833 |
+| 1.5 | 13 | 180 | 602 | 1,482 | 2,867 |
+
+- **The spread sets the low end, not the top.** With $\tau = 1.5$, close to the 1.5
+  left by the same regression on the on-form nouns' Wordbank difficulties, the low end
+  falls to 13 at 50. Speechome has 11 there and Mayor & Plunkett 6. The top does not
+  move.
+- **The top is set by $\theta^*$.** Ability is 2.0 at 500 lemmas known, 2.9 at 550,
+  4.2 at 600 and 6.5 at 630 (of 635). The last few checklist lemmas are hard, and
+  reaching them takes a large jump in ability. At 6.5, every off-form lemma more
+  frequent than about the median of the off-form lexicon is more likely known than
+  not. That half of the lexicon is the 2,800.
+
+**LEVANTE check (@fig-spread, B).** LEVANTE's vocabulary task is receptive picture
+choice for ages 2 to 12, with Rasch item difficulties (en-US, registry v3.0). Of its
+157 items, 96 are in our lexicon (17 on the CDI), and 85 of those are nouns.
+
+- For those nouns, difficulty rises linearly with our rarity: slope 0.37 logits per
+  log unit, residual spread 1.34, $R^2 = 0.18$, no curvature. In rarity units the
+  residual spread is 3.6, against the model's 2.6 for off-form nouns ($\tau / \beta$)
+  and 1.6 for the CDI nouns. So frequency predicts LEVANTE difficulty no better than
+  the model assumes for the off-form words. Nothing here says the tail is harder than
+  a straight-line extrapolation.
+- **It cannot check the level.** The 17 shared CDI words are all near the floor for
+  LEVANTE's children (difficulty does not track their Wordbank difficulty; slope 0.12,
+  s.e. 0.14), so there is no link between the two scales.
+- **It cannot reach the deep tail.** The LEVANTE items in our lexicon reach rarity
+  about 2; the lexicon goes to 7.8. LEVANTE's harder items (median difficulty 0.9
+  against −1.9) are mostly not in our lexicon at all.
+
+![(A) The table recomputed from the fit's mean difficulty line with three word-level spreads; top axis: the ability each score implies. (B) LEVANTE en-US item difficulty against our rarity, for the 96 items in the lexicon; line: nouns.](model_figs/spread_sensitivity_levante.png){#fig-spread width=100%}
+
+## Hypotheses for the top, and questions for readers
+
+1. **The checklist ruler is stretched at the top.** The on-form difficulties are
+   Rasch (slope 1) from Wordbank. If the last 30 checklist lemmas are hard for
+   item-specific reasons (low discrimination, regional or rarely used words), then
+   ticking them says less about general ability than the model assumes, and
+   $\theta^*$ at 600 to 630 is overstated. Checks: 2PL on-form parameters, or the
+   table with the hardest on-form items removed.
+2. **The off-form slope may not stay constant.** The model ties off-form knowledge to
+   checklist ability with one slope at every ability. Older children may learn
+   off-checklist words more from particular experiences than the checklist ability
+   indexes.
+3. **The rare tail may not be learnable at all at this age**, independent of ability.
+   We tried this (the learnable fraction), but the fits found what is probably a local
+   mode. It is still untested from a good start.
+4. **Or the top is right.** Near-ceiling CDIs are rare (7 of
+   113 Words & Sentences CDIs above raw 550). We have no direct count for them, and the
+   published anchors are weak.
+
+**Questions.**
+
+- Is there a productive vocabulary count, at any age from 2.5 to 6, that could anchor
+  the top?
+- Is it reasonable to report the table only up to where the data reach (about 560
+  lemmas ticked) and call the rest extrapolation?
+- Is there a better way to place children above the checklist ceiling than
+  extrapolating a Rasch ability?
+
+## Earlier status (2026-12-09)
+
+On simulated data with 657 on-form and 500 off-form lemmas this model recovers a known
+score-to-total table, also with estimated adult word shares. The fit to the 34
+BabyView children was far above two outside checks at low scores (@sec-tail). Figures
+in sections 2 to 9 are drawn by `scripts/17_model_figures.R`.
 
 # The idea
 
@@ -47,7 +225,7 @@ off-form words a child with a given CDI score is expected to know.
 
 | symbol | meaning |
 |:---|:-------------|
-| $i = 1, \dots, I$ | child (34 in the current data) |
+| $i = 1, \dots, I$ | child (11 in the current fits; 34 in the 2026-12-09 fit) |
 | $w$ | lemma. $\mathcal{J}$: the 657 on-form lemmas (on the CDI). $\mathcal{W}$: the 5,080 off-form lemmas. No proper names. |
 | $c(w)$ | word class: nouns, predicates, function words, other |
 | $t$ | age in months |
