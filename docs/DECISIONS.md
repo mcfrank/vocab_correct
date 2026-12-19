@@ -2161,3 +2161,34 @@ measures, not items, and do not transfer to this model.
   with pi = plogis(2 - 1 x rarity) on two simulated data sets (500 off-form lemmas), and
   the real fit (single-child homes, v6 with merges, fading misses on).
 - Simulator: `par$l0`, `par$l1` (default Inf, 0: no draw, old output); tests added.
+- **Results (collected 2026-12-18; drafted with Claude Opus 5.5).** All three jobs about
+  3.9 h, no divergences, no tree-depth hits. Summaries in `fits/lemma_tb24_learn_sim/` and
+  `fits/lemma_tb24_learn/` (git-ignored).
+  - Recovery (true l0 2, l1 1): every scalar R-hat <= 1.02. l0 2.7 (0.5-5.2) and 1.0
+    (-0.5-3.3); l1 0.6 (0.06-2.0) and 1.3 (0.3-2.7): covered but about as wide as the
+    priors on this 500-lemma bed. The off-form table is covered at all nine scores in both
+    data sets (medians up to 2x the truth below 300, 1.0-1.2x at the top).
+  - Real fit: l0 -1.35 (-1.71 to -0.95), about 2.9 prior sds below the prior mean; l1 1.01
+    (0.88-1.19). pi is 0.75 / 0.48 / 0.21 / 0.10 / 0.05 at the 10 / 25 / 50 / 75 / 90%
+    rarity quantiles, and sum(pi) over the 5,064 off-form lemmas is about 1,570
+    (1,320-1,870, plug-in at the l0 interval). `s_off` 0.86, `tau_off` 3.8, e1 0.47, rho
+    0.38. R-hat 1.42 on `b` and 1.47 on `alpha_f` (bulk ESS 8), but the four chains agree
+    (per-chain means incl. warmup: l0 -1.27 to -1.33, `b` 0.86-0.88, `alpha_f` 0.52-0.56,
+    off-form at 630 1,366-1,399, lp -50,612 to -50,630): slow mixing in one direction, not
+    the two modes of tb21/tb23. lp sits between tb23's modes (-50,443 / -50,726); not a
+    formal comparison.
+
+    | on-form lemmas known | 50 | 100 | 200 | 300 | 400 | 500 | 550 | 600 | 630 |
+    |---|---|---|---|---|---|---|---|---|---|
+    | tb24 learnable fraction | 149 | 240 | 388 | 522 | 664 | 839 | 959 | 1,130 | 1,355 |
+    | tb23 fading (modes pooled) | 129 | 218 | 380 | 534 | 731 | 1,018 | 1,257 | 1,704 | 2,584 |
+    | Speechome | 11 | | | 164 | | | | | |
+    | Mayor & Plunkett (lemma scale) | 6 | | | 186 | | | | ~1,216 at 592 | |
+
+    90% at 630: 1,185-1,560. The fraction takes off the top only; the bottom is unchanged.
+  - Reading: the data push the fraction far below the prior, and the table top drops to
+    about Mayor & Plunkett. But a low l0 also does what any mechanism leaving rare lemmas
+    without tokens would do (bursty home input above, a too-light rare tail in the
+    difficulty distribution), and the 500-lemma recovery shows little power, so "21% of
+    median-rarity lemmas learnable" is not to be read literally. Untested: recovery on the
+    full lexicon; whether the cap survives a model where rare-word input is bursty.
