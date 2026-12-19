@@ -2208,3 +2208,28 @@ measures, not items, and do not transfer to this model.
   `tb25_v6_single_fade_s1` (56400588, no learnable fraction) and
   `tb25_v6_single_fade_learn_s1` (56400589, with it). Questions: does fading alone converge
   once the mode is removed, and what is its table; does l0 stay low when s_off cannot move.
+- **Results (collected 2026-12-19; drafted with Claude Opus 5.5).** Both ran 4.6-5.4 h, no
+  divergences. Summaries in `fits/lemma_tb25_s1/`, `fits/lemma_tb25_learn_s1/`; the 8-chain
+  baseline rerun (`tb21_v6_single_base8`, 56227549, 12 h) in `fits/lemma_tb21_base8/`.
+  Per-chain means below are over sampling draws for tb25 and include warmup for base8.
+  - **Fixing s_off does not remove the second mode.** Without the fraction, 3 of 4 chains:
+    lp -50,435 to -50,441, `alpha_f` 0.36, `b` 0.96, e1 0.47, off-form 624 at 400 and
+    2,710-2,722 at 630 known; chain 1: lp -50,573, `alpha_f` 1.52, `b` 0.81, 1,083 at 400 and
+    3,410 at 630. So the modes live in the false tokens' shape and the real tokens'
+    frequency exponent; s_off follows them when free. The 8-chain baseline says the same:
+    6 chains at s_off 0.90-1.04, `alpha_f` 0.40-0.42, lp -50,584 to -50,606; 2 at s_off
+    1.67 / 1.93, `alpha_f` 0.61 / 1.25, lp -50,778 / -50,859. The better mode's table is
+    nearly the same with or without fixing (2,790-2,820 at 630 in base8).
+  - With the fraction and s_off fixed: the four chains agree (l0 -1.16 to -1.28, off-form at
+    630 1,388-1,457); l0 -1.25 (-1.62 to -0.85), l1 1.02; table 151 / 243 / 392 / 529 / 674 /
+    854 / 976 / 1,160 / 1,402. Same as tb24: the fraction does not depend on s_off.
+  - **But the fraction's chains sit about 150 units of log density below the no-fraction
+    better mode** (-50,567 to -50,597 against -50,435 to -50,441; tb24 -50,612 against tb23's
+    -50,443). The fraction model contains the no-fraction model (l0 large: pi = 1; at l0 = 8,
+    l1 = 0 the likelihood differs by about 1 and the l0 prior costs about 6), so it has a
+    region near -50,445 that its chains never visit. Typical-set lp is not posterior mass,
+    but a 150-unit gap with only two extra parameters very likely means the l0 ~ -1.3 result
+    is a local mode, reached from inits (`alpha_f` 1, `b` 1) that start in the poorer
+    basin. If so, the data do not ask for the fraction, and the halved table top is not
+    supported. Check: start fraction chains in the better mode with l0 high and see
+    whether they stay.
