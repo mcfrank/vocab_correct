@@ -2331,3 +2331,8 @@ measures, not items, and do not transfer to this model.
   - **The steep part starts below 560 ticked.** 560 ticked is 591-603 known (ability 3.9-4.3),
     off-form 1,645-1,836 known. The 11 single-child homes have 44 W&S-sized CDIs: 11 above 400
     lemmas ticked (7 children), 4 above 500 (3 children), 3 above 560, the most 591.
+- **Decision (Mike, 2026-12-19): the table's primary total is the parent-report one**
+  (ticked + off-form lemmas a parent would tick if asked). Production totals can be given
+  beside it, with their dependence on the miss model stated. Not yet done: the table and
+  figures still draw the mixed total (`scripts/27_admin_lollipops.R`), and tables are in
+  on-form lemmas, not raw scores.
