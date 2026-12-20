@@ -16,7 +16,7 @@
 # same difficulty (the on-form difficulties the model fixes are themselves fitted to ticks).
 #
 # Writes data/teds_threes_{items,scores}.csv (item totals and score counts, the only
-# things read from Wordbank), results/teds_threes_{items,summary,link,table}.csv,
+# things read from Wordbank), results/teds_threes_{items,summary,link,table,like}.csv,
 # figs/teds_threes.png.
 #
 #   Rscript scripts/34_teds_threes.R [fit summary rds] [Wordbank tables dir]
@@ -139,6 +139,18 @@ utils::write.csv(teds[order(teds$status, teds$linked),
                         "linked", "linked_ms", "delta_ws", "model_line", "model_lemma")],
                  "results/teds_threes_items.csv", row.names = FALSE)
 utils::write.csv(summ, "results/teds_threes_summary.csv", row.names = FALSE)
+
+# ---- the same question without assuming the two scales share a unit (added 2026-12-20) ---
+# Over the range of model difficulty that on-form and off-form words share: are off-form
+# words as easy in TEDS as on-form words of the same model difficulty? (R/rasch.R)
+known <- teds$status != "unmatched"
+like <- do.call(rbind, lapply(c("model_line", "model_lemma"), function(v) cbind(
+  off_form_difficulty = c(model_line = "class and rarity line", model_lemma = "lemma estimate")[[v]],
+  like_with_like(-teds$delta_teds[known], ifelse(teds$status == "off-form", teds[[v]], teds$delta_ws)[known],
+                 (teds$status == "off-form")[known]))))
+cat("\nOff-form against on-form words at the same model difficulty (step: TEDS logits, off minus on):\n")
+print(cbind(like[1], round(like[-1], 2)), row.names = FALSE)
+utils::write.csv(like, "results/teds_threes_like.csv", row.names = FALSE)
 utils::write.csv(as.data.frame(t(link)), "results/teds_threes_link.csv", row.names = FALSE)
 utils::write.csv(tab, "results/teds_threes_table.csv", row.names = FALSE)
 

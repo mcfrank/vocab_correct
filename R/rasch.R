@@ -96,3 +96,31 @@ yes_share <- function(ability) {
     dim(out) <- dim(delta); out
   }
 }
+
+#' Off-form against on-form items at the same model difficulty.
+#'
+#' Regression of how easy an item is in some data on the difficulty a model gives it, with
+#' one slope and a step for the off-form items, over the range of model difficulty that
+#' both kinds of item cover. Nothing is assumed about how the data's scale and the model's
+#' relate (the slope is free), and off-form items harder than every on-form item are left
+#' out, since nothing on the form says how often such an item should be ticked.
+#'
+#' @param y how easy each item is in the data (logit of the share saying yes, or minus a
+#'   difficulty estimated from the data)
+#' @param m the model's difficulty for each item
+#' @param off logical: the item is off-form
+#' @return one-row data frame: items of each kind in the common range, off-form items above
+#'   and below it, the slope, the step (off-form minus on-form at equal model difficulty, in
+#'   the units of `y`) and how much the slope differs for off-form items, each with its
+#'   standard error
+like_with_like <- function(y, m, off) {
+  ok <- !is.na(y) & !is.na(m); y <- y[ok]; m <- m[ok]; off <- as.logical(off[ok])
+  lo <- max(min(m[off]), min(m[!off])); hi <- min(max(m[off]), max(m[!off]))
+  d <- data.frame(y = y, m = m, off = as.numeric(off))[m >= lo & m <= hi, ]
+  a <- summary(stats::lm(y ~ m + off, d))$coefficients
+  b <- summary(stats::lm(y ~ m * off, d))$coefficients
+  data.frame(n_on = sum(d$off == 0), n_off = sum(d$off == 1), n_off_harder = sum(off & m > hi),
+             n_off_easier = sum(off & m < lo), slope = a["m", 1], se_slope = a["m", 2],
+             step = a["off", 1], se_step = a["off", 2],
+             slope_diff = b["m:off", 1], se_slope_diff = b["m:off", 2])
+}

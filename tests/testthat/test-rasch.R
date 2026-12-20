@@ -58,3 +58,19 @@ test_that("difficulty_shift recovers shift and spread and uses items nobody tick
   expect_equal(mean(est[, "shift"]), 0.8, tolerance = 0.12)
   expect_equal(mean(est[, "spread"]), 1.5, tolerance = 0.12)
 })
+
+test_that("like_with_like recovers a step and keeps to the common range", {
+  set.seed(5)
+  m <- c(stats::runif(60, -2, 4), stats::runif(80, 1, 9)); off <- rep(c(FALSE, TRUE), c(60, 80))
+  y <- 2 - 0.4 * m + 0.3 * off + stats::rnorm(140, 0, 0.2)
+  r <- like_with_like(y, m, off)
+  expect_equal(r$n_on + r$n_off + r$n_off_harder, sum(m >= min(m[off])))
+  expect_equal(r$n_off_harder, sum(m[off] > max(m[!off])))
+  expect_equal(r$slope, -0.4, tolerance = 0.1)
+  expect_lt(abs(r$step - 0.3), 3 * r$se_step)
+  expect_lt(abs(r$slope_diff), 3 * r$se_slope_diff)
+  # a step that exists only beyond the common range is not seen
+  y2 <- 2 - 0.4 * m + 3 * (off & m > max(m[!off])) + stats::rnorm(140, 0, 0.2)
+  r2 <- like_with_like(y2, m, off)
+  expect_lt(abs(r2$step), 3 * r2$se_step)
+})

@@ -47,6 +47,12 @@ words <- do.call(rbind, lapply(names(FORMS), function(f) {
              status = ifelse(is.na(i), "not in lexicon", ifelse(L$on_form[i], "on-form", "off-form")),
              cls = L$cls[i], rank_off = L$rank_off[i], line = L$line[i], delta = L$delta[i])
 }))
+# Matches to an on-form lemma that is a different word or sense ("fry" on the form is french
+# fries, "tear" and "nail" are the verb and the hardware, "wound" was read as a form of
+# "wind", "best" as "good"): counted as not in the lexicon, so they do not link the scales.
+OTHER_SENSE <- c("wound", "best", "fry/fried", "tears", "nails")
+words[words$item %in% OTHER_SENSE & words$status == "on-form", c("lemma", "cls", "rank_off", "line", "delta")] <- NA
+words$status[words$item %in% OTHER_SENSE & words$status == "on-form"] <- "not in lexicon"
 for (n in names(th)) words[[n]] <- stats::plogis(th[[n]] - words$delta)
 
 dir.create("data/cdi3", showWarnings = FALSE)

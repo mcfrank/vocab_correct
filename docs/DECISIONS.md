@@ -2480,3 +2480,62 @@ measures, not items, and do not transfer to this model.
     beyond the lexicon's frequency cut would show whether the total converges.
   - Open: whether Web-CDI already holds CDI-IIIR administrations. If it does, the TEDS
     analysis runs on them as they are.
+
+## 2026-12-20 — Parent-report checks read again: like with like; the CDI-IIIR pilot
+
+*Drafted with Claude Fable 5.2; not yet reviewed by a human.*
+
+**Bottom line.** Where off-form words can be set against on-form words of the same model
+difficulty, parents tick them about as often: no difference on the TEDS age-3 list. The
+earlier TEDS figure (off-form words 0.71 logits easier than the fit's line, 1.39 for the
+rarer half) rested on taking a logit of the checklist's scale to be a logit of the Words &
+Sentences scale, and on words harder than any shared word; it should not be read as
+evidence that the fit makes rare words too hard. None of these lists can say anything
+about off-form words harder than the hardest word they share with Words & Sentences,
+which is where the top of the table comes from.
+
+- **Why the earlier reading was too strong.** The link through shared words fixes one
+  shift. If the checklist's ticks follow the model's difficulties less steeply than one
+  logit per logit, hard words of both kinds are ticked more than expected, and a shift
+  estimated from the (easier) shared words makes the (harder) off-form words look too
+  easy to tick. On TEDS the slope of the checklist's easiness on model difficulty is
+  -0.60 (se 0.10), not -1.
+- **Like with like** (`like_with_like()` in `R/rasch.R`, tested; added to
+  `scripts/34_teds_threes.R`, `results/teds_threes_like.csv`): regress each word's
+  easiness in the data on its model difficulty (Wordbank Thal difficulty for on-form
+  words, the fit's for off-form), one free slope and a step for off-form words, over the
+  range of model difficulty both kinds cover.
+  - TEDS, off-form difficulty from the class-and-rarity line: 39 on-form and 34 off-form
+    words in the common range; step +0.06 TEDS logits (se 0.26). With the fit's lemma
+    estimates: 45 and 30; +0.07 (se 0.26). 13 of the 47 off-form words are harder than
+    every shared word and are left out.
+- **CDI-IIIR pilot and norming responses from Web-CDI** (pulled 2026-12-20 by the web-cdi
+  session on Mike's approval there; de-identified; several hundred forms on each of the
+  two revised lists). Analysed with
+  `scripts/37_cdi3r_pilot.R`. The data are unpublished norming data and the forms are
+  copyrighted, so the export, the word-level table and the summaries are in `data/cdi3/`
+  (git-ignored) and the numbers are in `docs/NOTES_private.md`, until Mike says the
+  aggregates can be public. In words: the same like-with-like comparison gives a small
+  step in the other direction (off-form words ticked a little less often than on-form
+  words of equal model difficulty), and the shift that assumes a common unit is not
+  interpretable there because the pilot's ticks follow Words & Sentences difficulty
+  weakly.
+- **Method notes.**
+  - `ability_normal()` and `difficulty_shift()` (`R/rasch.R`, tested) estimate the mean
+    shift of off-form difficulties from every word's ticks, including words nobody or
+    everybody ticked. Estimating each word's difficulty first drops those words and came
+    out about 0.2 logits low at 60 forms in simulation. Simulated exports from the fit
+    recover a shift of 0 and of +1.
+  - Resampling the link words biases the resamples (a word drawn twice makes the scores
+    look more spread out); forms and off-form words are resampled and the link's
+    uncertainty is added.
+  - Five on-form matches on the revised lists were to a different word or sense and no
+    longer link the scales (`scripts/36_cdi3_coverage.R`): CDI-IIIR is now 54 on-form /
+    144 off-form / 12 not in the lexicon, v2 26 / 66 / 8. On the 100-word form, the
+    three such words moved the common-unit shift a good deal, which is itself a measure
+    of how fragile that link is.
+- **What this leaves open.** The off-form difficulties of rare words (beyond the hardest
+  shared word) have no parent-report check. That needs words sampled at random by
+  frequency, with a Words & Sentences score from the same children (design notes in the
+  2026-12-19 entry), and is the long-term CDI-IIIR study, not something existing lists
+  can answer.
