@@ -31,3 +31,68 @@ rasch_cml <- function(n_yes, n_score) {
   if (fit$convergence != 0) warning("rasch_cml: optim did not converge")
   stats::setNames(fit$par - mean(fit$par), names(n_yes))
 }
+
+#' Normal distribution of abilities from scores on items of known difficulty.
+#'
+#' Marginal maximum likelihood: the distribution of scores when abilities are normal.
+#'
+#' @param delta the items' difficulties
+#' @param n_score number of persons at each score, 0 to `length(delta)`
+#' @return c(mean, sd)
+ability_normal <- function(delta, n_score) {
+  stopifnot(length(n_score) == length(delta) + 1)
+  z <- seq(-6, 6, length.out = 201); w <- stats::dnorm(z) / sum(stats::dnorm(z))
+  seen <- n_score > 0
+  nll <- function(par) {
+    pmf <- count_pmf(stats::plogis(outer(par[1] + exp(par[2]) * z, delta, "-")))
+    -sum(n_score[seen] * log(colSums(w * pmf)[seen]))
+  }
+  share <- sum(n_score * 0:length(delta)) / sum(n_score) / length(delta)
+  start <- c(mean(delta) + stats::qlogis(min(max(share, 0.02), 0.98)), 0)
+  fit <- stats::optim(start, nll, control = list(reltol = 1e-10, maxit = 1000))
+  if (fit$convergence != 0) warning("ability_normal: optim did not converge")
+  c(mean = fit$par[1], sd = exp(fit$par[2]))
+}
+
+#' Mean shift and spread of item difficulties around given values, from item totals.
+#'
+#' Item j's difficulty is taken to be `m[j] + shift + spread * e_j`, with e_j standard
+#' normal, and abilities normal; the number of yes answers to an item is then binomial.
+#' Items nobody or everybody said yes to are used like the rest. (They have no finite
+#' difficulty of their own, so estimating each item's difficulty first and averaging
+#' leaves them out, which selects on the answers.) Items share persons, so this is a
+#' composite likelihood: get standard errors by resampling persons.
+#'
+#' @param n_yes number of yes answers to each item
+#' @param n number of persons
+#' @param m the difficulties the items are compared with
+#' @param ability c(mean, sd) of the persons' abilities (`ability_normal()`)
+#' @return c(shift, spread)
+difficulty_shift <- function(n_yes, n, m, ability) {
+  e <- seq(-5, 5, length.out = 401); we <- stats::dnorm(e) / sum(stats::dnorm(e))
+  # the share is smooth in the difficulty: tabulate it once and interpolate
+  grid <- ability[[1]] + seq(-40, 40, by = 0.05)
+  share <- stats::splinefun(grid, yes_share(ability)(grid))
+  nll <- function(par) {
+    delta <- outer(m + par[1], exp(par[2]) * e, "+")
+    P <- matrix(share(pmin(pmax(delta, grid[1]), grid[length(grid)])), length(m))
+    -sum(log(drop(stats::dbinom(n_yes, n, pmin(pmax(P, 0), 1)) %*% we)))
+  }
+  fit <- stats::optim(c(0, 0), nll, control = list(reltol = 1e-10, maxit = 1000))
+  if (fit$convergence != 0) warning("difficulty_shift: optim did not converge")
+  c(shift = fit$par[1], spread = exp(fit$par[2]))
+}
+
+#' Share of persons saying yes to an item, as a function of its difficulty, when
+#' abilities are normal.
+#'
+#' @param ability c(mean, sd)
+#' @return function of difficulty
+yes_share <- function(ability) {
+  z <- seq(-6, 6, length.out = 201); w <- stats::dnorm(z) / sum(stats::dnorm(z))
+  th <- ability[[1]] + ability[[2]] * z
+  function(delta) {
+    out <- drop(stats::plogis(outer(as.vector(delta), th, function(d, t) t - d)) %*% w)
+    dim(out) <- dim(delta); out
+  }
+}

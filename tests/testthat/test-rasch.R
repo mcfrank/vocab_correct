@@ -22,3 +22,39 @@ test_that("rasch_cml is at a maximum of the conditional likelihood (two items by
 test_that("rasch_cml refuses totals that do not match the scores", {
   expect_error(rasch_cml(c(3, 4), c(1, 2, 3)))
 })
+
+test_that("ability_normal recovers the mean and sd of abilities", {
+  set.seed(3)
+  delta <- stats::rnorm(50, 4, 1.5); th <- stats::rnorm(4000, 5, 1.3)
+  score <- rowSums(matrix(stats::runif(4000 * 50), 4000) < stats::plogis(outer(th, delta, "-")))
+  a <- ability_normal(delta, tabulate(score + 1, 51))
+  expect_equal(unname(a), c(5, 1.3), tolerance = 0.05)
+})
+
+test_that("yes_share is the average of the item curve over abilities", {
+  f <- yes_share(c(1, 2))
+  expect_equal(f(1), 0.5)                                    # symmetric about the mean
+  expect_equal(f(0.3), stats::integrate(function(t) stats::plogis(t - 0.3) * stats::dnorm(t, 1, 2), -Inf, Inf)$value,
+               tolerance = 1e-6)
+  expect_equal(dim(f(matrix(0, 2, 3))), c(2L, 3L))
+})
+
+test_that("difficulty_shift: one item gives the shift that matches its share", {
+  ab <- c(5, 1.5)
+  est <- suppressWarnings(difficulty_shift(30, 120, m = 4, ability = ab))
+  expect_equal(yes_share(ab)(4 + est[["shift"]]), 0.25, tolerance = 1e-3)
+  expect_lt(est[["spread"]], 0.3)
+})
+
+test_that("difficulty_shift recovers shift and spread and uses items nobody ticked", {
+  set.seed(4)
+  n <- 60; ab <- c(5, 1.5)
+  est <- t(replicate(40, {
+    m <- stats::rnorm(150, 7, 2); truth <- m + 0.8 + 1.5 * stats::rnorm(150)
+    y <- colSums(matrix(stats::runif(n * 150), n) < stats::plogis(outer(stats::rnorm(n, ab[1], ab[2]), truth, "-")))
+    c(difficulty_shift(y, n, m, ab), none = mean(y == 0))
+  }))
+  expect_gt(mean(est[, "none"]), 0.1)                        # the case the function is for
+  expect_equal(mean(est[, "shift"]), 0.8, tolerance = 0.12)
+  expect_equal(mean(est[, "spread"]), 1.5, tolerance = 0.12)
+})

@@ -43,7 +43,7 @@ words <- do.call(rbind, lapply(names(FORMS), function(f) {
   m <- m[order(m$item_id, -m$on, -m$p), ]                 # one lemma an item: on-form first, then commonest
   m <- m[!duplicated(m$item_id), ]
   i <- match(m$lemma, L$lemma)
-  data.frame(form = f, item = m$item_definition, lemma = m$lemma,
+  data.frame(form = f, item_id = m$item_id, item = m$item_definition, lemma = m$lemma,
              status = ifelse(is.na(i), "not in lexicon", ifelse(L$on_form[i], "on-form", "off-form")),
              cls = L$cls[i], rank_off = L$rank_off[i], line = L$line[i], delta = L$delta[i])
 }))
