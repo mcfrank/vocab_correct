@@ -2520,6 +2520,16 @@ which is where the top of the table comes from.
   words of equal model difficulty), and the shift that assumes a common unit is not
   interpretable there because the pilot's ticks follow Words & Sentences difficulty
   weakly.
+- **Later the same day: is the larger sample sound?** Mike read the weak link as a red
+  flag about the data. Taking the norming sample alone (`scripts/38_cdi3r_norming_quality.R`;
+  numbers in the private notes): scores and every item rise with age, the score is
+  reliable, the easiest and hardest words are the ones one would expect, and few forms
+  look randomly ticked. At the ages Words & Sentences covers, the shared words agree with
+  Wordbank in level and in unit; the agreement falls off with age, so the weak link was
+  an effect of pooling ages (and of the smaller 210-word sample, which is set aside), not
+  of careless responding. On the youngest screened forms the fit's off-form difficulties
+  are within about half a logit of parent report over the tested range, with the sign
+  depending on the comparison and nothing beyond two standard errors.
 - **Method notes.**
   - `ability_normal()` and `difficulty_shift()` (`R/rasch.R`, tested) estimate the mean
     shift of off-form difficulties from every word's ticks, including words nobody or

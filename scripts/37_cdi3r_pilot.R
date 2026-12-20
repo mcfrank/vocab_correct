@@ -185,8 +185,9 @@ show <- function(x) { num <- vapply(x, is.numeric, TRUE); print(cbind(x[!num], r
 cat("Off-form against on-form words at the same model difficulty (step: logits of the share ticking, off minus on):\n")
 show(like); cat("\n")
 show(link); cat("\nShift and spread of off-form difficulties if the two scales share a unit:\n"); show(summ)
+if (is.null(cml)) cml <- data.frame(note = "not run: some word was ticked by nobody or by everybody")
 cat("\nCross-check: each word's difficulty first (conditional ML), then the link. Off-form minus the fit's line:\n")
-show(cml)
+if (ncol(cml) > 1) show(cml) else print(cml, row.names = FALSE)
 
 # ---- what the difference would do to the table, if these words stood for all ------------
 # As in scripts/34: off-form lemmas at each number of on-form lemmas ticked, the whole
