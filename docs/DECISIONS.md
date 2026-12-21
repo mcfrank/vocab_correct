@@ -2673,8 +2673,17 @@ which is where the top of the table comes from.
     no end date or end reason, median age 29 months, 10 over 36 months, none under 21;
     22 hear English 75% of the time or more. So nearly all are at or past the top of
     Words & Sentences by the time a survey goes out, and the anchor has to be a harder
-    list: the proposal is the CDI-IIIR 100-word form (normed on 974 forms at 28-50
-    months) for every family, with Words & Sentences as usual for those still in range.
+    list.
+  - **Anchors: some CDI-IIIR words, not the whole form (Mike, 2026-12-21).** 30 of the
+    100 words, chosen by rule from the norming responses: among the half that go best
+    with the rest of the form, evenly spaced from the most to the least ticked (0.73 to
+    0.13 of forms; 4 are also on Words & Sentences). In the norming sample the score on
+    them correlates 0.93 with the score on the other 70, and the ability of the median
+    child has a standard error of 0.44 logits against 0.29 with the whole form, where
+    abilities' sd is 1.96. What is given up is a norm-referenced score on the form; the
+    comparison with the norming sample word by word is kept. The words are in
+    `data/cdi3/rare_word_survey_anchors.csv` (git-ignored; the form is copyrighted).
+    Words & Sentences as usual for children still in range.
   - The draw: 150 words a parent (15 / 25 / 40 / 40 / 30 over ranks to 500 / 1,000 /
     2,000 / 3,500 / beyond), two versions, random within band in proportion to word
     class, 30% reserves in draw order for words struck by hand, six adult catch words.

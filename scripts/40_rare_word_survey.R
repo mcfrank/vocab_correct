@@ -21,10 +21,17 @@
 #     replaced by the band's next reserve, in order, which keeps the draw random.
 #     `check` marks candidates for striking by rule; the striking itself is by hand.
 #   - Catch words: adult words no child this age says, to measure false ticks.
+#   - Anchors (Mike, 2026-12-21: some CDI-IIIR words, not the whole form): N_ANCHOR words
+#     of the CDI-IIIR 100-word form, to place each child on a scale with outside data
+#     (the norming sample's difficulties). Chosen from the norming responses by rule:
+#     among the half of the words that go best with the rest of the form (item-rest
+#     correlation), evenly spaced from the most to the least ticked. The form is
+#     copyrighted, so the words go to data/cdi3/ (git-ignored) and only counts are printed.
 #
 # No per-word model output is written (the fit's lemma effects come from restricted
 # data); the expected rates printed and written are band means from the fit's line.
-# Writes results/rare_word_survey_candidates.csv and results/rare_word_survey_bands.csv.
+# Writes results/rare_word_survey_candidates.csv and results/rare_word_survey_bands.csv,
+# and data/cdi3/rare_word_survey_anchors.csv when the norming responses are there.
 #   Rscript scripts/40_rare_word_survey.R [fit summary rds]
 # Drafted with Claude Fable 5.2; not yet reviewed by a human.
 
@@ -39,6 +46,7 @@ SWEAR <- c("fuck", "fucking", "shit", "bitch", "ass", "asshole", "damn", "goddam
 CATCH <- c("amortize", "quorum", "fiduciary", "ombudsman", "annuity", "escrow")
 KNOWN <- c(450, 550, 600)                       # on-form lemmas known, for the expected rates
 FAMILIES <- 25
+N_ANCHOR <- 30
 set.seed(20261221)
 
 s <- readRDS(fit_file); L <- s$lemmas
@@ -107,3 +115,30 @@ cat("\nwords a parent sees:", sum(PER_VERSION), "+", length(CATCH), "catch words
 cat("class shares, pool and list:\n")
 print(round(rbind(pool = prop.table(table(off$class[pool])),
                   list = prop.table(table(drawn$class[drawn$role == "list"]))), 2))
+
+# ---- anchors from the CDI-IIIR form --------------------------------------------------------
+resp <- "data/cdi3/cdi3r_pilot_responses.csv"
+if (file.exists(resp) && file.exists(cdi3)) {
+  source("R/estimand.R"); source("R/rasch.R")
+  r <- utils::read.csv(resp); r <- r[r$form == "English_CDI3Rv2", ]
+  w <- utils::read.csv(cdi3); w <- w[w$form == "CDI-IIIR v2", ]
+  Y <- tapply(r$produces, list(r$admin_row, r$itemID), sum)[, as.character(w$item_id)]
+  Y <- Y[rowSums(Y) > 0, ]; J <- ncol(Y)
+  w$share <- colMeans(Y)
+  w$item_rest <- vapply(seq_len(J), function(j) stats::cor(Y[, j], rowSums(Y[, -j])), 0)
+  good <- which(w$item_rest >= stats::median(w$item_rest))
+  good <- good[order(-w$share[good])]
+  a <- good[round(seq(1, length(good), length.out = N_ANCHOR))]
+  utils::write.csv(w[a, c("item_id", "item", "lemma", "status", "share", "item_rest")],
+                   "data/cdi3/rare_word_survey_anchors.csv", row.names = FALSE)
+  dl <- rasch_cml(colSums(Y), tabulate(rowSums(Y) + 1, J + 1))
+  sc <- rowSums(Y); sc <- sc[sc < J]
+  th_n <- vapply(sc, function(k) stats::uniroot(function(t) sum(stats::plogis(t - dl)) - k, c(-12, 12))$root, 0)
+  se <- function(items) 1 / sqrt(sum(stats::plogis(stats::median(th_n) - dl[items]) *
+                                       stats::plogis(dl[items] - stats::median(th_n))))
+  cat(sprintf(paste0("\nanchors: %d of the %d CDI-IIIR words (%d also on Words & Sentences), share ticking %.2f to %.2f in the ",
+                     "norming sample (%d forms)\n  score on the anchors against the rest of the form: correlation %.2f | ",
+                     "ability se at the median child: %.2f logits with the anchors, %.2f with the whole form (abilities' sd %.2f)\n"),
+              N_ANCHOR, J, sum(w$status[a] == "on-form"), min(w$share[a]), max(w$share[a]), nrow(Y),
+              stats::cor(rowSums(Y[, a]), rowSums(Y[, -a])), se(a), se(seq_len(J)), stats::sd(th_n)))
+} else message("no norming responses in data/cdi3/: anchors not chosen")
