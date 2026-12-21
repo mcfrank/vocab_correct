@@ -22,6 +22,7 @@ test -f data/babyview_v6/kids_single.txt
 export LEMMA_DATA=data/babyview_v6 LEMMA_KIDS=data/babyview_v6/kids_single.txt
 export LEMMA_MERGES=data-raw/lemma_merges.csv LEMMA_CHILD_N=n_s50,n_s80
 export LEMMA_MODEL=vocab_lemma_conv LEMMA_FADE=1 LEMMA_FIX_S=1
+export LEMMA_THIN_FROM=100 LEMMA_FIX_F=0 LEMMA_TREEDEPTH=8      # as that fit (submit_tb25.sh)
 export LEMMA_WARMUP="${LEMMA_WARMUP:-500}" LEMMA_SAMPLING="${LEMMA_SAMPLING:-500}"
 sub() { sbatch --parsable -J "$1" -o "$L" -e "$L" --export=ALL sherlock/fit_lemma.slurm "${@:2}"; }
 for s in 1 2; do
