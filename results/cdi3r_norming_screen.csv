@@ -1,0 +1,11 @@
+"check","forms"
+"forms",974
+"nothing ticked (left out throughout)",39
+"3 or fewer of the 10 most ticked words",59
+"  of those, with more than 20 ticks",0
+"person fit testable (3 to J - 3 ticks)",926
+"below the 1st percentile of Rasch answers at their score",94
+"  expected if all answered as the model says",9
+"tick pattern unrelated to item order (correlation under 0.1)",6
+"tick pattern weakly related (under 0.2)",23
+"misfit and low together",10

@@ -9,16 +9,23 @@
 #   orange  the same tokens' richness estimate, rare tokens thinned by the hand check
 #           (checked_richness(); only where the child has 2,000+ accepted tokens by then)
 #   blue    the model: the child's fitted ability at that age read through the fit's table
-#           (ability only, the child's own tokens do not enter)
+#           (ability only, the child's own tokens do not enter), as the off-form lemmas a
+#           parent would tick if asked (Mike, 2026-12-19: the report total is the primary
+#           one): the fit's CDI miss model applied to off-form lemmas, the share of known
+#           off-form lemmas missed smoothed over the fitted children's CDIs as in
+#           scripts/33_table_scales.R
 # One panel per fit, its table as a line, its x moved from lemmas known to the lemmas a parent
 # would tick (the fit's CDI miss and false-alarm rates; with fading misses, the share missed
 # at each known count from the fitted children's CDIs, expected_ticks()). Outside checks drawn darker in the same
 # style: the Speechome child's path to 19 months (word births) and Mayor & Plunkett's
 # totals minus raw score, at raw 50 / 300 / 630 put on the lemma scale (48 / 289 / 592,
 # from the pooled raw-score-to-lemma fit over this export's Words & Sentences forms).
+# The top axis is the raw Words & Sentences score at that many lemmas ticked (score_map(),
+# every Words & Sentences administration in the export); the dotted line is where the
+# published table stops (560 lemmas ticked).
 # Shows real children (no labels, CDI scores and pooled token counts only; Mike, 2026-12-17:
 # these may go in the repository).
-# Drafted with Claude Opus 5.5; not yet reviewed by a human.
+# Drafted with Claude Opus 5.5 and Claude Fable 5.2; not yet reviewed by a human.
 suppressPackageStartupMessages(library(ggplot2))
 for (f in c("lexicon.R", "simulate.R", "model_data.R", "babyview_data.R", "recover.R",
             "fit_lemma.R", "predictors.R", "counts.R", "child_panels.R", "richness.R")) {
@@ -52,6 +59,7 @@ for (k in seq_len(nrow(fits))) {
   bv <- load_babyview(bv_dir, lexm, read.csv("data/childes_form_stem.csv", na.strings = NULL),
                       read.csv("data-raw/cdi_item_overrides.csv", na.strings = NULL),
                       child_n = res$child_n, merges = merges)
+  if (k == 1) map <- score_map(score_pairs(bv))                       # raw score <-> lemmas ticked
   bv <- subset_children(bv, kids)                                     # every CDI, capped or not
   tk <- tokens_at_cdis(bv, lexm)
   tabm <- unclass(res$table)[, sprintf("off_tab[%d]", seq_along(res$scores)), drop = FALSE]
@@ -76,8 +84,19 @@ for (k in seq_len(nrow(fits))) {
     y[lo] <- l[1] + (th[lo] - tab$th[1]) * (l[2] - l[1]) / (tab$th[2] - tab$th[1])
     pmin(exp(y), st$W)
   }
+  # share of known off-form lemmas a parent would tick, at an ability
+  stopifnot(all(st$x_off == 0), !length(p$g_off))
+  gh <- statmod::gauss.quad.prob(40, "normal")
+  mu <- p$a_off[st$cls_off] + p$beta_off[st$cls_off] * st$rar_off
+  eo <- expected_ticks(st, p, as.numeric(outer(mu, p$tau_off * gh$nodes, "+")),
+                       rep(gh$weights, each = length(mu)), p$s_off)
+  smo <- stats::lowess(et$known, (eo$known - (eo$ticked - p$e0 * (st$W - eo$known))) / eo$known, f = 0.3)
+  kept <- function(th) 1 - stats::approx(
+    smo$x, smo$y, vapply(th, function(t) sum(stats::plogis(t - st$delta_on)), 0), rule = 2, ties = mean)$y
   i <- match(tk$child, kids)
-  tk$model <- off_of(p$xi[i] + p$kappa[i] * log((tk$age + 0.5) / st$a0))
+  th_cdi <- p$xi[i] + p$kappa[i] * log((tk$age + 0.5) / st$a0)
+  tk$model <- off_of(th_cdi) * kept(th_cdi)
+  tab[c("off", "lo", "hi")] <- tab[c("off", "lo", "hi")] * kept(tab$th)
   tk$fit <- lab
   if (!is.null(res$max_score) && nzchar(res$max_score)) tk$left_out <- tk$on > as.numeric(res$max_score) else tk$left_out <- FALSE
   rows[[k]] <- tk; tabs[[k]] <- transform(tab, fit = lab)
@@ -97,7 +116,7 @@ outside <- merge(outside, data.frame(fit = factor(lv, lv)))
 # y is total lemmas: the ticked count, plus off-form lemmas from the transcripts or the model
 MARK <- c(ticked = "Checklist: on-form lemmas ticked",
           observed = "+ off-form lemmas with 2+ tokens so far",
-          model = "+ off-form lemmas the model imputes")
+          model = "+ off-form lemmas the model says a parent would report")
 d$ticked <- d$on; d$observed <- d$on + d$heard2; d$model_total <- d$on + d$model
 src <- c(ticked = "ticked", observed = "observed", model = "model_total")
 long <- do.call(rbind, lapply(names(MARK), function(v) data.frame(d[c("child", "age", "on", "fit", "left_out")], y = d[[src[[v]]]], mark = MARK[[v]])))
@@ -121,12 +140,15 @@ fig <- ggplot() +
   scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 1), labels = c(`FALSE` = "in the fit", `TRUE` = "left out of the fit"),
                      name = "CDI", drop = TRUE, guide = if (any(d$left_out)) "legend" else "none") +
   scale_fill_manual(values = REF, name = "Outside checks: on-form + off-form") +
+  geom_vline(xintercept = 560, colour = "grey30", linewidth = 0.4, linetype = "dotted") +
+  scale_x_continuous(sec.axis = sec_axis(~ map$raw(.), name = "Raw Words & Sentences score",
+                                         breaks = seq(0, 700, by = 100))) +
   coord_cartesian(xlim = c(0, 650), ylim = c(0, 3200)) +
-  labs(title = "Total lemmas at each CDI: checklist, transcripts and model, single-child homes",
-       subtitle = paste0("Dashed: y = x (checklist only). Grey line and band: the fit's table (ticked + off-form; posterior median and 90% interval),\n",
-                         "lemmas known put on the ticked scale with the fit's miss and false-alarm rates. Model points use each child's fitted ability only."),
+  labs(title = "Total lemmas a parent would report at each CDI: checklist, transcripts and model, single-child homes",
+       subtitle = paste0("Dashed: y = x (checklist only). Grey line and band: the fit's table (ticked + off-form lemmas a parent would tick if asked; posterior median\n",
+                         "and 90% interval). Model points use each child's fitted ability only. Transcript points count lemmas said, reported or not. Dotted: the table stops here."),
        x = "On-form lemmas ticked at the CDI", y = "Total lemmas (on-form ticked + off-form)",
-       caption = "Real children, no labels. Drafted with Claude Opus 5.5; not yet reviewed by a human.") +
+       caption = "Real children, no labels. Drafted with Claude Opus 5.5 and Claude Fable 5.2; not yet reviewed by a human.") +
   theme_minimal(base_size = 12) + theme(panel.grid.minor = element_blank(), legend.position = "bottom", legend.box = "vertical")
 dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)
 fig <- fig + guides(colour = guide_legend(nrow = 3, override.aes = list(alpha = 1, size = 2.5)), fill = guide_legend(nrow = 2))

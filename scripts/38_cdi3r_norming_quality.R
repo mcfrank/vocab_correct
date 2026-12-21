@@ -13,9 +13,10 @@
 #      item order as well as answers from a Rasch model at the same score would);
 #   D. does leaving the screened forms out change the comparison with the fit.
 # Reads the de-identified export and the word table in data/cdi3/ (git-ignored); rows are
-# never printed. Everything is written to data/cdi3/ (unpublished norming data,
-# copyrighted form): cdi3r_norming_{age,items,wordbank,screen,sensitivity,flags}.csv and the
-# responses of the youngest screened forms (E).
+# never printed. Aggregates go to results/cdi3r_norming_{age,wordbank,screen,sensitivity}.csv
+# (Mike, 2026-12-21: the pilot's aggregate results can be in the repository); the per-word
+# and per-form tables (cdi3r_norming_{items,flags}.csv; copyrighted form) and the responses
+# of the youngest screened forms (E) stay in data/cdi3/.
 #
 #   Rscript scripts/38_cdi3r_norming_quality.R [Wordbank tables dir]
 # Drafted with Claude Fable 5.2; not yet reviewed by a human.
@@ -115,11 +116,11 @@ sens <- rbind(compare(rep(TRUE, nrow(Y)), "all with a tick"), compare(!misfit, "
               compare(!misfit & !low & age > 36, "without either, over 36 months"))
 cat("D. The comparison with the fit, by which forms are used:\n"); show(sens)
 
-utils::write.csv(age_tab, "data/cdi3/cdi3r_norming_age.csv", row.names = FALSE)
+utils::write.csv(age_tab, "results/cdi3r_norming_age.csv", row.names = FALSE)
 utils::write.csv(w, "data/cdi3/cdi3r_norming_items.csv", row.names = FALSE)
-utils::write.csv(wb_tab, "data/cdi3/cdi3r_norming_wordbank.csv", row.names = FALSE)
-utils::write.csv(screen, "data/cdi3/cdi3r_norming_screen.csv", row.names = FALSE)
-utils::write.csv(sens, "data/cdi3/cdi3r_norming_sensitivity.csv", row.names = FALSE)
+utils::write.csv(wb_tab, "results/cdi3r_norming_wordbank.csv", row.names = FALSE)
+utils::write.csv(screen, "results/cdi3r_norming_screen.csv", row.names = FALSE)
+utils::write.csv(sens, "results/cdi3r_norming_sensitivity.csv", row.names = FALSE)
 flags <- data.frame(admin_row = names(blank), blank = as.vector(blank), low = FALSE, misfit = FALSE)
 flags$low[!blank] <- low; flags$misfit[!blank] <- misfit
 utils::write.csv(flags, "data/cdi3/cdi3r_norming_flags.csv", row.names = FALSE)

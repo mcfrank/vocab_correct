@@ -13,31 +13,37 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
 
 ## Status
 
-- Lexicon and form-item mapping: built from public data.
-- Model: three versions so far. v1 (`vocab_changepoint.stan`) did not describe the real
-  data; v2 (`vocab_rates.stan`, rates per adult token) fits by optimisation but its
-  answer depends on how word-level false rates are handled. v3 (`vocab_lemma.stan`) adds
-  word-level effects and is fitted by MCMC on Sherlock.
-- BabyView export: 23 children in `data/babyview/`; rebuilt 2026-11-30 from the November
-  webCDI export with no word minimum, 30 children in `data/babyview_v2/` (both
-  git-ignored). `data/babyview_v3/` adds the 4 children with no birth date on file,
-  using birth dates estimated from their CDIs (a stopgap; see `docs/DECISIONS.md`): 34
-  children. The 30-child fit (`v3b`) was cancelled in favour of a 34-child one (`v3c`).
-- v3 fits: the real-data fits (23 children, run `v3a`, `results/lemma_table.csv`; 34
-  children, run `v3c`, `results/lemma_table_v3c.csv`) and four simulated fits finished by
-  2026-12-01. **The simulated fits show the model does not recover a known table: it is
-  too flat, about 3 times too high at 50 on-form lemmas and 17% too low at 630
-  (`results/recovery_lemma.csv`, `docs/DECISIONS.md`). Do not use either table.** The
-  tables are also in on-form lemma counts, not raw CDI scores.
-  Giving the model the true adult word probabilities (run `v3d`,
-  `results/recovery_lemma_v3d.csv`) removes about half of the error at low scores and
-  none at high scores, so that is not the whole cause.
-  A small test bed (`LEMMA_N_OFF`, `LEMMA_SIM_ALPHA`; "Test bed" in `docs/DECISIONS.md`)
-  is being used to find the rest; the count formula for pairs with tokens is the
-  current suspect.
-- `docs/MODEL.md` describes the model step by step.
-- A model-free first look (`scripts/07_first_look.R`, figures in `figs/`) gives a rough
-  estimate in the meantime.
+*As of 2026-12-21. `docs/DECISIONS.md` is the full record, newest entries last.*
+
+- **The table**: `results/vocab_table.csv`, by raw Words & Sentences score: the on-form
+  lemmas ticked, the off-form lemmas a parent would tick if asked, and their total, with
+  the production total (words the child says, reported or not) beside it. It stops at 560
+  lemmas ticked (raw score 590), above which there are 3 CDIs. **Provisional**: not yet
+  reviewed by a human, and the checks below do not reach rare words.
+  `figs/admin_lollipops_report.png` draws it against each child's CDIs and transcripts.
+- **Model**: `stan/vocab_lemma_conv.stan` (documented in `docs/model.qmd`), fitted by MCMC
+  on Sherlock to the 11 single-child homes of the BabyView export (`data/babyview_v6/`,
+  git-ignored), with CDI misses that fade with time since a word was learned and one
+  shared scale for checklist and off-form words (run `tb25_v6_single_fade_s1`). Earlier
+  models and runs are superseded and kept for reference.
+- **Which total**: parent report is the primary scale. On it, two different models of CDI
+  misses agree within 4% at every score; on the production scale they differ by 9-46%.
+- **Checks so far**:
+  - Wordbank ceiling test (`scripts/32`): an ability read off a nearly full checklist
+    predicts held-out harder words within a few percent.
+  - Off-form difficulties against parent report: the TEDS age-3 checklist (`scripts/34`)
+    and the CDI-IIIR norming sample (`scripts/37`, `38`) agree with the fit within about
+    half a logit over the words they cover, which are mostly frequent ones.
+  - Hand-coded rare tokens (`scripts/35`): the fit credits children with fewer real
+    tokens than coders do, most at low scores.
+- **Open**:
+  - The posterior has two modes; they differ in the spread of the false tokens, and the
+    infant months alone sit between them (`scripts/39`).
+  - Recovery at the fitted values, a simulation in which children also say words they do
+    not know, and the learnable-fraction fit started in the better mode are running
+    (`sherlock/submit_tb26.sh`).
+  - Rare words (beyond frequency rank 2,000 off the form) are untested by any parent
+    report. Planned: a one-time survey of rare words with current BabyView families.
 
 ## Layout
 
@@ -50,8 +56,13 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
 | `R/babyview_data.R` | read the BabyView export; rate-mixing estimate |
 | `R/fit_lemma.R` | data, initial values and summaries for the word-level model |
 | `R/counts.R` | the count distribution of `vocab_lemma_conv.stan` in R, as a tested reference |
-| `stan/vocab_lemma.stan` | **the current model** (v3; documented in its header) |
-| `stan/vocab_lemma_pois.stan`, `stan/vocab_lemma_exact.stan`, `stan/vocab_lemma_conv.stan` | v3 with other count distributions, under test (`docs/DECISIONS.md`, "Test bed"): plain Poisson; one taste parameter per pair; both spreads summed out exactly |
+| `R/child_panels.R` | one child at a time: what the data say about each lemma and what the model concludes; expected ticks |
+| `R/richness.R` | model-free counts of lemmas a child says, from the child's own tokens |
+| `R/estimand.R` | what a child knows beyond a checklist, as an expectation over abilities |
+| `R/rasch.R` | Rasch difficulties and links between checklists, for the parent-report checks |
+| `R/predictors.R` | predictors of off-form difficulty (not in the current fit) |
+| `stan/vocab_lemma_conv.stan` | **the current model** (both token spreads summed out exactly; fading misses; documented in its header and `docs/model.qmd`) |
+| `stan/vocab_lemma.stan`, `stan/vocab_lemma_pois.stan`, `stan/vocab_lemma_exact.stan`, `stan/vocab_lemma_miss.stan` | earlier versions of the word-level model, kept for reference |
 | `stan/vocab_rates.stan`, `stan/vocab_changepoint.stan` | v2 and v1, superseded, kept for reference |
 | `scripts/01`–`05` | lexicon, item difficulties, v1 recovery |
 | `scripts/06`–`09` | first real fits (v1, v2) and the model-free first look |
@@ -60,6 +71,21 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
 | `scripts/12_toy_count_likelihood.R` | toy check of the count formula against the exact distribution |
 | `scripts/13_speechome_path.R` | one hand-checked child (Speechome word births) against the table |
 | `scripts/14_infant_false_scatter.R` | model-free scatter of false tokens in the infant months |
+| `scripts/15`, `16`, `19` | per-child panels, posteriors and vocabulary curves (real children: figures stay local) |
+| `scripts/17_model_figures.R` | schematic figures for `docs/model.qmd` |
+| `scripts/18_holdout_months.R` | does the fit predict months it did not use? |
+| `scripts/20`, `24`, `26` | model-free score-to-total tables (rate mixing, richness) and their comparison with the model |
+| `scripts/21`, `25`, `35` | checklist against transcripts; the hand-check sample; the fit against the coders |
+| `scripts/22`, `23`, `28` | outside checks from CHILDES and published estimates |
+| `scripts/27_admin_lollipops.R` | one stalk per CDI: checklist, transcripts and model, on the parent-report scale |
+| `scripts/29`, `30` | how homes differ in their words, and whether word rates are stable or bursts |
+| `scripts/31_levante_difficulty.R` | off-form difficulties: spread against ability; LEVANTE items |
+| `scripts/32_ceiling_test.R` | artificial ceiling test on Wordbank |
+| `scripts/33_table_scales.R` | **writes the table** (`results/vocab_table.csv`); production, mixed and report totals |
+| `scripts/34_teds_threes.R` | off-form difficulties against the TEDS age-3 checklist |
+| `scripts/36`–`38` | CDI-III / CDI-IIIR: what the lists cover, and the norming sample against the fit (word lists are read from a web-cdi checkout and not copied here) |
+| `scripts/39_infant_false_tokens.R` | the false tokens' spread from the infant months alone |
+| `sherlock/submit_tb26.sh` | the current batch of fits on Sherlock |
 | `scripts/bv_cdi_items.R` | local; webCDI export to a long item file (no demographics) |
 | `scripts/bv_build_tokens.py` | runs on ccn2; token table and pseudonymised CDI items |
 | `scripts/export_babyview_counts.py` | runs on ccn2; writes aggregate lemma counts |
@@ -78,8 +104,11 @@ Rscript scripts/02_build_lexicon.R
 Rscript scripts/03_item_difficulty.R   # needs the acceleration fit summaries (ACCEL_SUMMARIES)
 Rscript scripts/04_simulate_recover.R  # v1; needs the BabyView aggregate export in data/babyview
 Rscript scripts/05_recovery_study.R
-# v3, on Sherlock (see sherlock/submit_lemma.sh), then locally on the summaries:
+# the word-level model, on Sherlock (see sherlock/submit_lemma.sh), then locally on the summaries:
 Rscript scripts/11_lemma_results.R
+# the table and its figure, from two fit summaries (the first is the table's):
+Rscript scripts/33_table_scales.R data/babyview_v6 "fits/lemma_tb25_s1/real_summary.rds=Fading misses (tb25_s1)" "fits/lemma_tb21_base3/real_summary.rds=Constant misses (tb21_base3)"
+Rscript scripts/27_admin_lollipops.R data/babyview_v6 figs/admin_lollipops_report.png "fits/lemma_tb25_s1/real_summary.rds=Fading misses (tb25_s1)" "fits/lemma_tb21_base3/real_summary.rds=Constant misses (tb21_base3)"
 Rscript -e 'testthat::test_dir("tests/testthat")'
 ```
 

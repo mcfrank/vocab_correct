@@ -40,3 +40,8 @@ data/childes_child_month_stem.csv
 
 # Copyrighted CDI forms (word lists read from a web-cdi checkout) and word-level results on them
 data/cdi3/
+
+# CDI-IIIR: results that include the 210-word form's sample (set aside 2026-12-21; one of
+# its two studies is in a collaborator's Web-CDI account). scripts/37 writes them by default.
+results/cdi3r_pilot_*.csv
+figs/cdi3r_pilot.png

@@ -135,3 +135,20 @@ test_that("cap_administrations drops CDIs above the cap and keeps each child's l
   expect_equal(cp$end_age, c(k1 = 25, k2 = 21))
   expect_equal(cp$bv$months, bv$months)
 })
+
+test_that("score_pairs and score_map link raw scores and lemmas ticked", {
+  bv <- list(
+    admins = data.frame(child_id = c("a", "a", "b"), age_month = c(12, 24, 24),
+                        form = c("WG", "WS", "WS"), raw_score = c(5, 3, 2)),
+    cdi = data.frame(child_id = c("a", "a", "a", "b", "b"), age_month = c(12, 24, 24, 24, 24),
+                     lemma = c("dog", "dog", "cat", "dog", "cat"), produces = c(1, 1, 1, 1, 0)))
+  pr <- score_pairs(bv)
+  pr <- pr[order(pr$raw_score), ]                    # Words & Sentences only
+  expect_equal(pr$raw_score, c(2, 3))
+  expect_equal(pr$lemmas, c(1, 2))
+  raw <- seq(20, 680, by = 20)
+  m <- score_map(data.frame(raw_score = raw, lemmas = 0.97 * raw - 5e-5 * raw^2))
+  expect_equal(m$lemmas(300), 0.97 * 300 - 5e-5 * 300^2)
+  expect_equal(m$raw(m$lemmas(c(50, 300, 630))), c(50, 300, 630))
+  expect_equal(score_map(data.frame(raw_score = raw, lemmas = 0.9 * raw))$raw(90), 100)
+})

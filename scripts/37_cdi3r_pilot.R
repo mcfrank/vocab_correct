@@ -35,10 +35,10 @@
 #
 # Reads a de-identified export from Web-CDI (one row per administration x word item:
 # admin_row, form, age_months, itemID, produces), kept in data/cdi3/ (git-ignored), and the word
-# table scripts/36_cdi3_coverage.R writes there. Rows are never printed. Everything is
-# written to data/cdi3/: the word-level table because the forms are copyrighted, and the
-# summaries because the norming data are unpublished (move them to results/ once Mike says
-# the aggregates can be public).
+# table scripts/36_cdi3_coverage.R writes there. Rows are never printed. The word-level
+# table stays in data/cdi3/ (the forms are copyrighted); the summaries go to results/ and
+# the figure, which has no word labels, to figs/ (Mike, 2026-12-21: the pilot's aggregate
+# results can be in the repository).
 #
 #   Rscript scripts/37_cdi3r_pilot.R [fit summary rds] [responses csv] [output prefix] [keep-blank]
 # Drafted with Claude Fable 5.2; not yet reviewed by a human.
@@ -209,11 +209,11 @@ cat("\nOff-form lemmas at each ticked count, mean line as fitted and moved by th
 show(tab)
 
 utils::write.csv(items, sprintf("data/cdi3/%s_items.csv", prefix), row.names = FALSE)
-utils::write.csv(link, sprintf("data/cdi3/%s_link.csv", prefix), row.names = FALSE)
-utils::write.csv(summ, sprintf("data/cdi3/%s_summary.csv", prefix), row.names = FALSE)
-utils::write.csv(cml, sprintf("data/cdi3/%s_cml.csv", prefix), row.names = FALSE)
-utils::write.csv(like, sprintf("data/cdi3/%s_like.csv", prefix), row.names = FALSE)
-utils::write.csv(tab, sprintf("data/cdi3/%s_table.csv", prefix), row.names = FALSE)
+utils::write.csv(link, sprintf("results/%s_link.csv", prefix), row.names = FALSE)
+utils::write.csv(summ, sprintf("results/%s_summary.csv", prefix), row.names = FALSE)
+utils::write.csv(cml, sprintf("results/%s_cml.csv", prefix), row.names = FALSE)
+utils::write.csv(like, sprintf("results/%s_like.csv", prefix), row.names = FALSE)
+utils::write.csv(tab, sprintf("results/%s_table.csv", prefix), row.names = FALSE)
 
 # ---- figure (no word labels: the lists are copyrighted) ----------------------------------
 it <- items[items$status != "not in lexicon" & !is.na(items$predicted), ]
@@ -229,4 +229,4 @@ p <- ggplot(it, aes(predicted, observed, colour = set)) +
        subtitle = "Words on Words & Sentences set the children's abilities; off-form words are the test. Dashed: equal.",
        caption = "Web-CDI lab pilot. Drafted with Claude Fable 5.2; not yet reviewed by a human.") +
   theme_minimal(base_size = 9) + theme(legend.position = "bottom", panel.grid.minor = element_blank())
-ggsave(sprintf("data/cdi3/%s.png", prefix), p, width = 1 + 4 * length(res), height = 5.5, dpi = 150)
+ggsave(sprintf("figs/%s.png", prefix), p, width = 1 + 4 * length(res), height = 5.5, dpi = 150)

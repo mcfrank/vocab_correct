@@ -211,3 +211,33 @@ rate_mixing <- function(d) {
   out$n_off <- as.numeric(table(d$bin[d$group == "off-form"]))
   out
 }
+
+#' Raw Words & Sentences score and on-form lemmas ticked, at each administration.
+#'
+#' The model counts lemmas; a CDI score counts items (680 on Words & Sentences, some with
+#' no lemma and some sharing one).
+#'
+#' @param bv output of `load_babyview()`
+#' @return data frame `raw_score`, `lemmas`, one row per Words & Sentences administration
+score_pairs <- function(bv) {
+  ws <- bv$admins[bv$admins$form == "WS", ]
+  lem <- stats::aggregate(produces ~ child_id + age_month, bv$cdi, sum)
+  m <- merge(ws, lem, by = c("child_id", "age_month"))
+  data.frame(raw_score = m$raw_score, lemmas = m$produces)
+}
+
+#' On-form lemmas ticked at a raw Words & Sentences score, and the reverse.
+#'
+#' A quadratic through the origin fitted to the administrations (few lemmas are lost to
+#' shared items at low scores, more at high ones).
+#'
+#' @param pairs output of `score_pairs()`
+#' @return list of two functions: `lemmas(raw)` and `raw(lemmas)`
+score_map <- function(pairs) {
+  b <- stats::coef(stats::lm(lemmas ~ 0 + raw_score + I(raw_score^2), pairs))
+  stopifnot(b[1] > 0, b[1] + 2 * b[2] * max(pairs$raw_score) > 0)   # rising over the data
+  lemmas <- function(raw) unname(b[1] * raw + b[2] * raw^2)
+  list(lemmas = lemmas,
+       raw = function(l) if (abs(b[2]) < 1e-12) l / unname(b[1]) else
+         unname((-b[1] + sqrt(b[1]^2 + 4 * b[2] * l)) / (2 * b[2])))
+}

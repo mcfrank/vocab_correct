@@ -2522,7 +2522,7 @@ which is where the top of the table comes from.
   weakly.
 - **Later the same day: is the larger sample sound?** Mike read the weak link as a red
   flag about the data. Taking the norming sample alone (`scripts/38_cdi3r_norming_quality.R`;
-  numbers in the private notes): scores and every item rise with age, the score is
+  numbers in the 2026-12-21 entry): scores and every item rise with age, the score is
   reliable, the easiest and hardest words are the ones one would expect, and few forms
   look randomly ticked. At the ages Words & Sentences covers, the shared words agree with
   Wordbank in level and in unit; the agreement falls off with age, so the weak link was
@@ -2549,3 +2549,116 @@ which is where the top of the table comes from.
   frequency, with a Words & Sentences score from the same children (design notes in the
   2026-12-19 entry), and is the long-term CDI-IIIR study, not something existing lists
   can answer.
+
+## 2026-12-21 — The table by raw score; CDI-IIIR norming results made public; infant-only false tokens; batch tb26
+
+*Drafted with Claude Fable 5.2; not yet reviewed by a human.*
+
+- **Mike (2026-12-21)**: the CDI-IIIR pilot's aggregate results can be in the repository;
+  the 210-word sample is "probably old junk" and is dropped; go ahead with the table on the
+  parent-report scale, the README and the Sherlock batch; plan a rare-word survey as a
+  one-time push study to current BabyView families (two lines added to the BabyView
+  running agenda, for after the winter break).
+- **The table** (`results/vocab_table.csv`, `scripts/33_table_scales.R`). By raw Words &
+  Sentences score, from the fading-miss fit (`tb25_s1`): on-form lemmas ticked, off-form
+  lemmas a parent would tick if asked, their total, the total with the raw score in place
+  of the lemma count, the production total, and the constant-miss fit's totals beside
+  them. Rows every 10 raw points to 590 (556 lemmas ticked; the table stops at 560).
+
+  | raw score | 50 | 100 | 200 | 300 | 400 | 500 | 550 | 590 |
+  |---|---|---|---|---|---|---|---|---|
+  | on-form lemmas ticked | 49 | 98 | 194 | 289 | 382 | 474 | 520 | 556 |
+  | off-form reported | 72 | 140 | 280 | 442 | 651 | 954 | 1,194 | 1,499 |
+  | total (90% band) | 121 (104-212) | 238 (211-396) | 474 (429-739) | 731 (665-1,088) | 1,033 (943-1,481) | 1,428 (1,302-1,977) | 1,714 (1,561-2,313) | 2,056 (1,872-2,711) |
+  | total, constant misses | 117 | 231 | 463 | 712 | 1,005 | 1,402 | 1,700 | 2,065 |
+  | production total | 176 | 327 | 614 | 918 | 1,256 | 1,686 | 2,000 | 2,383 |
+
+  - Raw score to lemmas: a quadratic through the origin over the export's 113 Words &
+    Sentences administrations (all homes; `score_map()`, tested); it misses no
+    administration by more than 7 lemmas and gives 49 / 289 / 592 at raw 50 / 300 / 630.
+  - The band is the fit's posterior band of the off-form count at that many lemmas known,
+    as a ratio to its median, applied to the reported count. It is lopsided because the
+    posterior pools two modes (one chain of four in the higher one). The miss model's own
+    uncertainty is not in it.
+  - Mayor & Plunkett's totals at raw 50 / 300 are 56 / 486; at raw 630 theirs is 1,846,
+    where this table has stopped.
+  - `figs/admin_lollipops_report.png` (`scripts/27`): the per-CDI figure with the model on
+    the report scale, a raw-score axis on top and the stopping point marked. The transcript
+    points still count lemmas said, reported or not.
+- **CDI-IIIR norming sample: numbers** (`results/cdi3r_norming_*.csv`,
+  `figs/cdi3r_norming_to3{0,3}.png`; words stay in `data/cdi3/`). 974 forms of the 100-word
+  form, ages 28 to 50 months, a Prolific sample; 39 with nothing ticked are left out.
+  - Age: mean score 30 of 100 at 28-30 months, 50 at 43-50; 1.17 words a month (se 0.11);
+    split-half reliability 0.96; every item rises with age.
+  - Items: item-rest correlations median 0.54; logit share ticking against model
+    difficulty -0.65 for the words shared with Words & Sentences, -0.70 for off-form
+    words against the fit's line.
+  - Against Wordbank Words & Sentences at 28-30 months (23 shared words; Wordbank share
+    0.71):
+
+    | norming ages | forms | share | correlation across words | slope, logit on logit (se) |
+    |---|---|---|---|---|
+    | 28-30 | 110 | 0.64 | 0.84 | 0.87 (0.13) |
+    | 31-36 | 345 | 0.69 | 0.87 | 0.83 (0.11) |
+    | 37-42 | 230 | 0.74 | 0.80 | 0.66 (0.11) |
+    | 43-50 | 250 | 0.82 | 0.72 | 0.58 (0.12) |
+
+  - Screening: 59 forms tick 3 or fewer of the 10 most ticked words, none with more than
+    20 ticks; of 926 forms that can be tested, 6 have a tick pattern unrelated to the
+    sample's item order and 23 a weakly related one; 94 fall below the 1st percentile of
+    Rasch answers at their score (9 expected). Leaving out misfits and low forms moves the
+    like-with-like step from -0.47 (0.27) to -0.56 (0.31) (lemma estimates).
+  - Youngest screened forms against the fit:
+
+    | forms | like-with-like step, line (se) | lemma (se) | common-unit shift from line (se) | by rank band | share ticking off-form words: observed / line with spread / lemma |
+    |---|---|---|---|---|---|
+    | to 33 months, 239 | -0.61 (0.48) | -0.64 (0.36) | -0.42 (0.33) | +0.03 / -0.62 / -1.38 | 0.21 / 0.26 / 0.16 |
+    | to 30 months, 92 | -0.59 (0.47) | -0.70 (0.36) | -0.61 (0.37) | -0.15 / -1.07 / -1.64 | 0.19 / 0.24 / 0.13 |
+
+    The step says off-form words are ticked a little less than shared words of equal model
+    difficulty; the shift says they are a little easier than the line. Opposite signs, each
+    within 2 se of zero. Bands beyond rank 1,000 have 12 and 17 chosen words.
+  - The 210-word form's results (the pilot and Tango Test studies, which the export
+    cannot tell apart) are not published: Mike set that sample aside, and one of the two
+    studies sits in a collaborator's Web-CDI account.
+- **False tokens' spread from the infant months alone** (`scripts/39_infant_false_tokens.R`,
+  `results/infant_false_tokens.csv`; local, glmmTMB). The model's infant term on its own:
+  negative binomial counts with the adult exposure as offset, child and group effects and
+  normal lemma effects. 8 children with infant months, 703 tokens in 292 of 45,592 cells.
+  Shape 0.64 (0.47 to 0.88). Log likelihood against the best: -6.3 at 0.37 (the better
+  mode), -0.1 at 0.6, -3.6 at 1, -11.9 at 1.5 (the poorer mode's chain in `tb25_s1`),
+  -108 for Poisson. So the infant months sit between the modes and choose neither; the
+  better mode's smaller shape comes from the later months. Lemma effects' sd 1.9 here
+  against 1.37 in the fit.
+- **Batch tb26** (`sherlock/submit_tb26.sh`; `~/vocab-correct-tb26` on Sherlock, a copy of
+  tb25 with its compiled model, R / scripts / tests at 291cb0a; submitted 2026-12-21, 4
+  cores each on the lab node, settings as `tb25_v6_single_fade_s1`).
+  - `tb26_rec` (56644029, 56644034; seeds 1, 2): **recovery at the fit's values on the full
+    design.** Simulated with that fit's posterior medians and its 11 children's ability
+    paths and rate effects (`sim_params_from_fit()`, `LEMMA_SIM_FROM`), every lemma. The
+    simulated table is the fit's (87 / 473 / 2,796 off-form at 50 / 300 / 630 known,
+    seed 1). Does the fit give it back?
+  - `tb26_echo` (56644030, 56644041): **the same, and the child also says lemmas known or
+    not**: 0.02 tokens per adult token of the lemma in every month after the infant months,
+    the same for every lemma and age (`LEMMA_SIM_ECHO`). The model can only call these
+    false tokens, whose rate it ties to the infant months by one log-linear age slope and
+    to lemma effects, or call the lemmas known. Which way does the off-form total move?
+    The rate is my choice: about the fitted false rate at 24 months, and 18% more off-form
+    child-lemma pairs with tokens than without it (12,036 against 10,161).
+  - `tb26_learn_init` (56644043): **the learnable fraction from the better mode.** Real
+    data, chains started from post-warmup draws of chains 2 to 4 of `tb25_s1` (lp about
+    -50,440) with l0 6 and l1 0.1, where the fraction is near 1 (`LEMMA_INIT_FROM`,
+    `LEMMA_INIT_L`). If the chains stay near that log density with l0 high, the l0 of
+    about -1.2 found before was a local mode.
+  - Checked before submitting: `LEMMA_DRY=1` (builds the data and stops) gives the same
+    simulated counts on Sherlock as on the laptop; a 12-iteration fit with the new starts
+    began at the better mode's values. Summaries now keep chain means (`by_chain`).
+  - Simulated against real data at the fit's values: child-lemma pairs with tokens from 17
+    months 14,996 against 13,070; tokens per pair agree to the 75th percentile (on-form
+    3 / 10 / 44 against 3 / 10 / 33; off-form 1 / 2 / 6 against 1 / 2 / 7) and are heavier
+    above it (99th percentile 5,177 against 1,353 on-form), so token totals are 4 to 5
+    times the real ones. The fit's heavy-tailed spreads overshoot the most frequent pairs.
+- **Rare-word survey** (planned, not designed): a one-time push study to current BabyView
+  families, parents ticking a frequency-stratified sample of off-form words alongside the
+  CDI. It is the only check here that reaches the words that drive the top of the table,
+  and it is on the same children as the transcripts.
