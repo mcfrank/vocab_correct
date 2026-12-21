@@ -164,8 +164,46 @@ sim_params_rates <- function() {
     g_aoa = 0,                              # off-form difficulty per unit of lexm$x_aoa (if present)
     g_off = numeric(0),                     # named: off-form difficulty per unit of those columns of lexm
     m_miss = c(0, 0, 0, 0),                 # persistent CDI miss rate of a typical parent, by class
-    sd_m = 0                                # spread of parents on the logit of that rate
+    sd_m = 0,                               # spread of parents on the logit of that rate
+    echo = 0,                               # tokens of any lemma, known or not, per adult token,
+                                            #   after the infant months (not in the model)
+    children = NULL                         # xi, kappa, u, v per child (rows in the order of
+                                            #   sorted child ids) instead of drawing them
   )
+}
+
+#' Simulation parameters set to a fit's posterior medians.
+#'
+#' For a recovery study at the values the data gave, with the fitted children's ability
+#' paths and rate effects. What the model does not estimate (`adult_sd`, `p0`, `a0`) is
+#' kept from `par`.
+#'
+#' @param s a fit summary (`scripts/10_fit_lemma.R`): `scalars` and `children` with
+#'   columns `variable` and `median`, and `learn`
+#' @param par parameters to start from
+sim_params_from_fit <- function(s, par = sim_params_rates()) {
+  m <- stats::setNames(s$scalars$median, s$scalars$variable)
+  k <- stats::setNames(s$children$median, s$children$variable)
+  vec <- function(x, v) unname(x[startsWith(names(x), paste0(v, "["))])
+  C <- length(par$a_off)
+  h <- vec(m, "h_raw")
+  stopifnot(length(vec(m, "a_off")) == C, length(h) == 2 * C - 1)
+  par$a_off[] <- vec(m, "a_off")
+  par$beta_off[] <- vec(m, "beta_off")
+  for (v in c("tau_off", "s_off", "f0", "f1", "r0", "r1", "b", "alpha_f", "e0", "e1", "rho")) {
+    par[[v]] <- m[[v]]
+  }
+  par$alpha <- m[["alpha_r"]]
+  par$h_on <- c(0, h[seq_len(C - 1)])     # the model's h_raw: on-form classes 2..C, then off-form
+  par$h_off <- h[C:(2 * C - 1)]
+  par$sd_false_word <- m[["sigma_psi"]]
+  par$c_real <- c(0, vec(m, "c_raw"))
+  if (isTRUE(s$learn == 1)) {
+    par$l0 <- m[["l0"]]; par$l1 <- m[["l1"]]
+  }
+  par$children <- data.frame(xi = vec(k, "xi"), kappa = vec(k, "kappa"), u = vec(k, "u"),
+                             v = vec(k, "v"))
+  par
 }
 
 #' Simulate paired data under the rate-based process.
@@ -181,6 +219,11 @@ sim_params_rates <- function() {
 #' every administration): lemma of class c with probability
 #' `plogis(qlogis(m_miss[c]) + eta_m)`, `eta_m ~ N(0, sd_m)` per child. With all `m_miss` at
 #' 0 nothing extra is drawn, so the output is the same as before.
+#' With `par$echo` above 0, the child also says lemmas whether or not they are known
+#' (repeats of an adult, one-offs): `echo` tokens per adult token of the lemma in every
+#' month after the infant months, the same for every child, lemma and age. They are in the
+#' child's counts and change nothing else (not what is known, not the CDI). With
+#' `par$children`, the children's `xi`, `kappa`, `u` and `v` are those rows.
 #'
 #' @param null_max_age last infant month, as in `make_stan_data()`
 #' @return tidy tables as for `simulate_data()`, plus `other_months`; `truth$pA` holds each
@@ -211,6 +254,11 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
     xi <- stats::rnorm(1, par$mu_xi, par$sd_xi)
     kappa <- max(2, stats::rnorm(1, par$mu_kappa, par$sd_kappa))
     u <- stats::rnorm(1, 0, par$sd_u); v <- stats::rnorm(1, 0, par$sd_v)
+    if (!is.null(par$children)) {
+      stopifnot(nrow(par$children) == length(kids))
+      kid <- par$children[match(id, kids), ]
+      xi <- kid$xi; kappa <- kid$kappa; u <- kid$u; v <- kid$v
+    }
     e <- stats::rlogis(W)
     known_at <- function(age) xi + kappa * log((age + 0.5) / par$a0) - delta >= s_w * e
     if (is.finite(par$l0)) {                # unlearnable off-form lemmas are never known
@@ -259,6 +307,7 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
       n_real <- stats::rpois(W, expo * exp(par$r0 + par$r1 * t6 + v) * real_w * known_at(age))
       if (!par$infant_real && age <= null_max_age) n_real[] <- 0L
       n <- n_false + n_real
+      if (isTRUE(par$echo > 0) && age > null_max_age) n <- n + stats::rpois(W, expo * par$echo)
       months_out[[length(months_out) + 1]] <- data.frame(
         child_id = id, age_month = age, n_tokens = sum(n))
       cc_out[[length(cc_out) + 1]] <- data.frame(

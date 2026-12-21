@@ -422,3 +422,71 @@ test_that("the learnable fraction scales the expected off-form table", {
   expect_equal(off_at(c(0, 50), d, 1, pi = 1), off_at(c(0, 50), d, 1))
   expect_equal(off_at(50, d, 1, pi = c(1, 0.5, 0.25)), 1.75)
 })
+
+test_that("simulate_rates adds tokens of lemmas known or not, after the infant months only", {
+  des <- list(other = data.frame(child_id = rep(sprintf("c%02d", 1:6), each = 2),
+                                 age_month = rep(c(9, 24), 6), n_tokens = 2e5),
+              admins = data.frame(child_id = sprintf("c%02d", 1:6), age_month = 24, form = "WS"))
+  par <- sim_params_rates()
+  par$mu_xi <- -30                     # nobody knows anything: no real tokens
+  par$f0 <- -30                        # and no false ones
+  base <- simulate_rates(des, lexm, par, seed = 5)
+  expect_equal(nrow(base$child_counts), 0)
+  par$echo <- 0.05
+  with <- simulate_rates(des, lexm, par, seed = 5)
+  expect_true(all(with$child_counts$age_month == 24))
+  # 0.05 tokens per adult token, whatever the lemma: 6 children x 2e5 x 0.05 in all
+  expect_equal(sum(with$child_counts$n), 6 * 2e5 * 0.05, tolerance = 0.02)
+  first <- function(d) d[d$child_id == "c01", ]        # drawn before any of these tokens
+  expect_identical(first(with$cdi), first(base$cdi))   # the CDI is untouched
+  expect_identical(with$truth$delta, base$truth$delta)
+})
+
+test_that("sim_params_from_fit puts a fit's medians and children into the simulation", {
+  sc <- c(tau_off = 3.4, s_off = 1, f0 = -3.6, f1 = 1.4, r0 = -2, r1 = -0.5, b = 0.95,
+          alpha_f = 0.37, alpha_r = 1.5, e0 = 0.004, e1 = 0.47, rho = 0.38, sigma_psi = 1.4,
+          l0 = 0, l1 = 0,
+          stats::setNames(c(5, 6, 7, 8), sprintf("a_off[%d]", 1:4)),
+          stats::setNames(c(1.1, 1.2, 1.3, 1.4), sprintf("beta_off[%d]", 1:4)),
+          stats::setNames(1:7 / 10, sprintf("h_raw[%d]", 1:7)),
+          stats::setNames(c(-0.1, -0.2, -0.3), sprintf("c_raw[%d]", 1:3)))
+  ch <- c("xi[1]" = -2, "xi[2]" = -1, "kappa[1]" = 10, "kappa[2]" = 12, "u[1]" = 0.1,
+          "u[2]" = 0.2, "v[1]" = -0.1, "v[2]" = -0.2)
+  s <- list(scalars = data.frame(variable = names(sc), median = unname(sc)),
+            children = data.frame(variable = names(ch), median = unname(ch)), learn = 0)
+  par <- sim_params_from_fit(s)
+  expect_equal(unname(par$a_off), c(5, 6, 7, 8))
+  expect_named(par$a_off, names(sim_params_rates()$a_off))
+  expect_equal(par$h_on, c(0, 0.1, 0.2, 0.3))          # on-form class 1 is the reference
+  expect_equal(par$h_off, c(0.4, 0.5, 0.6, 0.7))
+  expect_equal(par$c_real, c(0, -0.1, -0.2, -0.3))
+  expect_equal(c(par$alpha, par$alpha_f, par$sd_false_word, par$rho, par$e1),
+               c(1.5, 0.37, 1.4, 0.38, 0.47))
+  expect_equal(par$l0, Inf)                            # no learnable fraction in that fit
+  expect_equal(par$children, data.frame(xi = c(-2, -1), kappa = c(10, 12), u = c(0.1, 0.2),
+                                        v = c(-0.1, -0.2)))
+  des <- list(other = data.frame(child_id = rep(c("b", "a"), each = 2),
+                                 age_month = rep(c(9, 24), 2), n_tokens = 1e4),
+              admins = data.frame(child_id = c("b", "a"), age_month = 24, form = "WS"))
+  kids <- simulate_rates(des, lexm, par, seed = 1)$truth$children
+  expect_equal(kids$child_id, c("a", "b"))             # rows go with the sorted ids
+  expect_equal(kids$xi, c(-2, -1))
+  expect_equal(kids$kappa, c(10, 12))
+  s$learn <- 1
+  s$scalars$median[s$scalars$variable == "l0"] <- -1.2
+  expect_equal(sim_params_from_fit(s)$l0, -1.2)
+})
+
+test_that("init_from_draw fills shared parameters and keeps their shape", {
+  source(file.path("..", "..", "R", "fit_lemma.R"))
+  init <- list(xi = c(0, 0), b = 1, cv_f = array(1, dim = 1), l0_par = array(3, dim = 1),
+               z_off = c(0, 0, 0))
+  draw <- c(lp__ = -5, "xi[1]" = -2, "xi[2]" = -1, b = 0.9, "cv_f[1]" = 1.6, "z_off[1]" = 9,
+            "xib[1]" = 7)
+  out <- init_from_draw(init, draw)
+  expect_equal(out$xi, c(-2, -1))
+  expect_equal(out$b, 0.9)
+  expect_equal(out$cv_f, array(1.6, dim = 1))
+  expect_equal(out$l0_par, array(3, dim = 1))          # not in the other fit: left alone
+  expect_equal(out$z_off, c(0, 0, 0))                  # a different length: left alone
+})

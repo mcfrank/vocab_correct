@@ -50,9 +50,18 @@
 # are dropped; each child keeps the transcript months it had (the ceiling test).
 # LEMMA_CHILD_N (real data; default "n") names the columns of child_lemma_counts.csv summed
 # into the child-labelled counts: "n_s50,n_s80" is the tokens a checker accepted.
+# LEMMA_SIM_FROM (simulated data): a fit summary; the simulation's parameters and children
+# are that fit's posterior medians (sim_params_from_fit()), set before the LEMMA_SIM_*
+# values above, and LEMMA_KIDS then picks the children of the design. LEMMA_SIM_ECHO (0):
+# tokens of any lemma, known or not, per adult token after the infant months.
+# LEMMA_INIT_FROM: a directory of another fit's sampler CSVs; each chain starts from one of
+# its post-warmup draws (chains LEMMA_INIT_CHAINS, default all), for every parameter the
+# two fits share. LEMMA_INIT_L ("l0,l1"): where the learnable fraction starts.
 # LEMMA_REUSE_CHAINS (for example "1,2") does not sample: it summarises those chains' CSVs
 # already in <LEMMA_OUT>/<tag>_csv, for a fit stopped with some chains finished. Give the
 # same data settings as the original run.
+# LEMMA_DRY=1 builds the data, prints token counts and the simulated table, saves the data
+# as <LEMMA_OUT>/<tag>_data.rds and stops (no Stan needed).
 # Output: <LEMMA_OUT>/<tag>_summary.rds and the sampler CSVs in <LEMMA_OUT>/<tag>_csv/.
 
 suppressPackageStartupMessages(library(cmdstanr))
@@ -101,6 +110,18 @@ cat("difficulty predictors:", if (is.null(preds)) "none" else preds, " prior sd:
 truth <- NULL
 if (what == "sim") {
   par <- sim_params_rates()
+  design <- load_design_rates(bv_dir)
+  if (nzchar(Sys.getenv("LEMMA_SIM_FROM"))) {
+    par <- sim_params_from_fit(readRDS(Sys.getenv("LEMMA_SIM_FROM")), par)
+    cat("simulating at the medians of", Sys.getenv("LEMMA_SIM_FROM"), "\n")
+  }
+  if (nzchar(Sys.getenv("LEMMA_KIDS"))) {
+    kids <- readLines(Sys.getenv("LEMMA_KIDS"))
+    design <- lapply(design, function(d) d[d$child_id %in% kids, ])
+    cat("children in the design:", length(unique(design$admins$child_id)), "\n")
+  }
+  if (nzchar(Sys.getenv("LEMMA_SIM_ECHO"))) par$echo <- as.numeric(Sys.getenv("LEMMA_SIM_ECHO"))
+  cat("simulated tokens of lemmas known or not, per adult token:", par$echo, "\n")
   if (!is.null(ratings)) {
     lexm$x_aoa <- aoa_feature(lexm, ratings)
     par$g_aoa <- as.numeric(Sys.getenv("LEMMA_SIM_G", "0"))
@@ -127,7 +148,7 @@ if (what == "sim") {
   if (nzchar(Sys.getenv("LEMMA_SIM_L1"))) par$l1 <- as.numeric(Sys.getenv("LEMMA_SIM_L1"))
   cat("simulated learnable fraction: plogis(", par$l0, "-", par$l1, "x rarity)\n")
   cat("simulated gamma shapes: real tokens", par$alpha, " false tokens", par$alpha_f, "\n")
-  sim <- simulate_rates(load_design_rates(bv_dir), lexm, par, seed = seed,
+  sim <- simulate_rates(design, lexm, par, seed = seed,
                         null_max_age = null_max_age)
   sd <- make_stan_data(lexm, sim$months, sim$cdi, sim$child_counts, sim$adult_counts, prior,
                        other_months = sim$other_months, min_age = min_age,
@@ -172,6 +193,20 @@ if (what == "sim") {
 }
 cat("grid months per child: median", stats::median(st$G), " max", st$Gmax,
     " children with infant months:", sum(st$N0 > 0), "\n")
+if (Sys.getenv("LEMMA_DRY") == "1") {   # build the data, show what was simulated, stop
+  cc <- if (what == "sim") sim$child_counts else bv$child_counts
+  cat("child-labelled tokens: infant months", sum(cc$n[cc$age_month <= null_max_age]),
+      " from month", min_age, sum(cc$n[cc$age_month >= min_age]),
+      " child-lemma pairs from then:", nrow(unique(cc[cc$age_month >= min_age, c("child_id", "lemma")])), "\n")
+  pr <- stats::aggregate(n ~ child_id + lemma, cc[cc$age_month >= min_age, ], sum)
+  on <- pr$lemma %in% sd$info$lexm$lemma[sd$info$lexm$on_form]
+  cat("pairs: on-form", sum(on), " off-form", sum(!on), "\ntokens per pair, quantiles:\n")
+  print(round(sapply(list(on_form = pr$n[on], off_form = pr$n[!on]), stats::quantile,
+                     c(0.25, 0.5, 0.75, 0.9, 0.99, 1))))
+  if (!is.null(truth)) print(round(rbind(score = st$scores, off_true = truth$off_tab)))
+  saveRDS(st, file.path(out, paste0(tag, "_data.rds")))   # what Stan would be given
+  quit(save = "no")
+}
 
 model <- Sys.getenv("LEMMA_MODEL", "vocab_lemma")
 stopifnot(model %in% c("vocab_lemma", "vocab_lemma_pois", "vocab_lemma_exact", "vocab_lemma_conv",
@@ -195,8 +230,36 @@ if (nzchar(reuse)) {
   fit <- as_cmdstan_fit(files)
 } else {
   mod <- cmdstan_model(file.path("stan", paste0(model, ".stan")), stanc_options = list("O1"))
-  fit <- sample_lemma(mod, st, csv_dir, seed = seed,
-                      chains = env("LEMMA_CHAINS", 4),
+  chains <- env("LEMMA_CHAINS", 4)
+  init <- lemma_init(st, model)
+  init_l <- as.numeric(strsplit(Sys.getenv("LEMMA_INIT_L"), ",")[[1]])
+  if (nzchar(Sys.getenv("LEMMA_INIT_FROM")) || length(init_l)) {
+    init <- lapply(seq_len(chains), function(k) init())
+    if (nzchar(Sys.getenv("LEMMA_INIT_FROM"))) {
+      files <- newest_csvs(Sys.getenv("LEMMA_INIT_FROM"))
+      if (nzchar(Sys.getenv("LEMMA_INIT_CHAINS"))) {
+        files <- files[as.integer(strsplit(Sys.getenv("LEMMA_INIT_CHAINS"), ",")[[1]])]
+      }
+      has <- read_cmdstan_csv(files[1], variables = "", sampler_diagnostics = "")$metadata$stan_variables
+      dr <- unclass(posterior::as_draws_matrix(read_cmdstan_csv(
+        files, variables = c("lp__", intersect(names(init[[1]]), has)),
+        sampler_diagnostics = "")$post_warmup_draws))
+      set.seed(seed)
+      pick <- sample(nrow(dr), chains)
+      cat("chains start from draws of:", basename(files), sep = "\n  ")
+      cat("their log densities:", round(dr[pick, "lp__"]), "\n")
+      init <- lapply(seq_len(chains), function(k) init_from_draw(init[[k]], dr[pick[k], ]))
+    }
+    if (length(init_l)) {
+      stopifnot(learn == 1, length(init_l) == 2)
+      init <- lapply(init, function(x) {
+        x$l0_par[] <- init_l[1]; x$l1_par[] <- init_l[2]; x
+      })
+      cat("learnable fraction starts at l0", init_l[1], " l1", init_l[2], "\n")
+    }
+  }
+  fit <- sample_lemma(mod, st, csv_dir, seed = seed, init = init,
+                      chains = chains,
                       warmup = env("LEMMA_WARMUP", 1000), sampling = env("LEMMA_SAMPLING", 1000),
                       adapt_delta = env("LEMMA_ADAPT_DELTA", 0.9),
                       max_treedepth = env("LEMMA_TREEDEPTH", 10),

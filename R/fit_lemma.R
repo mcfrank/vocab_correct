@@ -190,6 +190,20 @@ lemma_init <- function(st, model = "vocab_lemma") function() {
   init
 }
 
+#' Starting values taken from one draw of another fit.
+#'
+#' @param init a list of starting values (`lemma_init(st, model)()`)
+#' @param draw named numeric vector, one draw (names as in the sampler's files, `xi[3]`)
+#' @return `init` with every parameter that the draw holds at the same length replaced,
+#'   dimensions kept; the others (parameters the other fit did not have) are left alone
+init_from_draw <- function(init, draw) {
+  for (v in names(init)) {
+    x <- draw[names(draw) == v | startsWith(names(draw), paste0(v, "["))]
+    if (length(x) == length(init[[v]])) init[[v]][] <- unname(x)
+  }
+  init
+}
+
 LEMMA_SCALARS <- c("tau_off", "g_aoa", "g_off", "rho", "l0", "l1", "s_off", "sigma_psi", "f0", "f1", "r0", "r1", "b", "alpha_f",
                    "alpha_r", "cv_f", "cv_r", "e0", "e1", "m", "sigma_m", "a_off", "beta_off",
                    "h_raw", "c_raw")
@@ -211,10 +225,12 @@ newest_csvs <- function(dir) {
 #'
 #' @param mod model compiled with `stanc_options = list("O1")` (see the model's header)
 #' @param st output of `make_lemma_data()`
+#' @param init starting values: a function, or one list per chain
 sample_lemma <- function(mod, st, output_dir, seed = 1, chains = 4,
                          warmup = 1000, sampling = 1000, adapt_delta = 0.9,
-                         max_treedepth = 10, refresh = 25, model = "vocab_lemma") {
-  mod$sample(data = st, init = lemma_init(st, model), seed = seed, chains = chains,
+                         max_treedepth = 10, refresh = 25, model = "vocab_lemma",
+                         init = lemma_init(st, model)) {
+  mod$sample(data = st, init = init, seed = seed, chains = chains,
              parallel_chains = chains, iter_warmup = warmup,
              iter_sampling = sampling, adapt_delta = adapt_delta,
              max_treedepth = max_treedepth, refresh = refresh, output_dir = output_dir,
@@ -234,6 +250,8 @@ summarise_lemma <- function(fit) {
     children = fit$summary(has(c("xi", "kappa", "u", "v", "eta_m"))),
     table = posterior::as_draws_matrix(fit$draws(tabs)),
     table_summary = fit$summary(tabs),
+    by_chain = apply(posterior::as_draws_array(fit$draws(   # chain means: are there modes?
+      c("lp__", has(c("l0", "l1", "alpha_f", "b", "f1", "tau_off", "e1")), tabs))), c(2, 3), mean),
     z_off = lemma_mean("z_off"), psi_raw_on = lemma_mean("psi_raw_on"),
     psi_raw_off = lemma_mean("psi_raw_off"),
     diagnostics = fit$diagnostic_summary(quiet = TRUE),
