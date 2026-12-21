@@ -2662,3 +2662,27 @@ which is where the top of the table comes from.
   families, parents ticking a frequency-stratified sample of off-form words alongside the
   CDI. It is the only check here that reaches the words that drive the top of the table,
   and it is on the same children as the transcripts.
+- **Rare-word survey: design and a candidate draw** (`scripts/40_rare_word_survey.R`,
+  `results/rare_word_survey_{candidates,bands}.csv`; a proposal, nothing fielded).
+  - Where the off-form total comes from (fading-miss fit, words known): at 550 on-form
+    lemmas known, 60% is beyond frequency rank 1,000 among off-form lemmas and 36% beyond
+    rank 2,000. The fit expects a child there to know 19% of ranks 2,000-3,500 and 10% of
+    the rest; if rare words were mostly unlearnable at these ages the rates would be a
+    few percent. That gap is what a survey can settle, by band and not by word.
+  - Current families (Airtable demographics, counts only, 2026-12-21): 25 children with
+    no end date or end reason, median age 29 months, 10 over 36 months, none under 21;
+    22 hear English 75% of the time or more. So nearly all are at or past the top of
+    Words & Sentences by the time a survey goes out, and the anchor has to be a harder
+    list: the proposal is the CDI-IIIR 100-word form (normed on 974 forms at 28-50
+    months) for every family, with Words & Sentences as usual for those still in range.
+  - The draw: 150 words a parent (15 / 25 / 40 / 40 / 30 over ranks to 500 / 1,000 /
+    2,000 / 3,500 / beyond), two versions, random within band in proportion to word
+    class, 30% reserves in draw order for words struck by hand, six adult catch words.
+    The "other" class (interjections, sounds), swear words and CDI-III words are out of
+    the pool. Expected ticks per parent at 450 / 550 / 600 known: 26 / 41 / 58 of 150.
+  - The CHILDES lexicon's noise shows in the draw (spelling variants, fused forms such as
+    "sposta", fragments, inflected forms): roughly one word in eight needs striking by
+    hand before use. Not yet done; the striking is Mike's or a lab member's.
+  - Open, for Mike: says only or understands / says; one list or two versions; whether
+    former families are asked too; which of the current children have transcripts (the
+    check of parents' ticks against words recorded needs them).
