@@ -2695,3 +2695,64 @@ which is where the top of the table comes from.
   - Open, for Mike: says only or understands / says; one list or two versions; whether
     former families are asked too; which of the current children have transcripts (the
     check of parents' ticks against words recorded needs them).
+
+## 2026-12-22 — Batch tb26: recovery holds; stray tokens break the low end; the learnable fraction comes back
+
+*Drafted with Claude Fable 5.2; not yet reviewed by a human.*
+
+All five jobs finished (5 to 6.7 hours each, no divergences, no tree-depth hits). Summaries
+in `fits/lemma_tb26/` (git-ignored); `results/recovery_lemma_tb26_{rec,echo}.csv`,
+`results/lemma_table_tb26_learn_init.csv`.
+
+- **Recovery at the fit's own values (`tb26_rec`, 2 seeds): the table comes back.** Off-form
+  at 50 / 300 / 550 / 630 known, posterior median over truth: seed 1 1.12 / 1.07 / 1.03 /
+  1.00, seed 2 0.87 / 0.89 / 0.90 / 0.93. The 90% band holds the truth at every score in
+  both. Opposite signs, so no bias is visible with two data sets; the size (about 10%) is
+  the sampling error of an 11-child design, and the band is honest about it. Max rhat
+  1.02; the four chains agree (no second mode in simulated data, so the two modes in the
+  real data come from something the model does not describe).
+  - Parameters off in the same direction in both seeds: `e1` 0.33 and 0.31 against 0.47
+    (the fading miss rate at a word's birth), `f1` 1.29 / 1.30 against 1.37, `alpha_f`
+    0.34 / 0.33 against 0.37, `r1` -0.31 / -0.38 against -0.53. **`e1` matters**: it
+    enters the parent-report conversion. Not yet known whether the model underestimates
+    it or the simulator's misses differ from the model's; to be checked before the
+    report-scale table is called final.
+- **Children also saying lemmas they do not know (`tb26_echo`, 0.02 tokens per adult
+  token): the low end collapses and nothing warns of it.** Median over truth at 50 / 100 /
+  200 / 300 / 400 / 500 / 550 / 600 / 630: seed 1 0.41 / 0.49 / 0.60 / 0.68 / 0.75 / 0.84 /
+  0.89 / 0.97 / 1.06; seed 2 0.30 / 0.40 / 0.53 / 0.65 / 0.77 / 0.92 / 1.01 / 1.14 / 1.24.
+  The band misses the truth at every score to 400 in both; rhat and the chains look fine.
+  The fit takes the stray tokens as a higher, less dispersed false rate (`f0` -2.9 / -3.0
+  against -3.64, `alpha_f` 0.72 / 0.66 against 0.37, `sigma_psi` 0.9 / 1.0 against 1.37)
+  and a smaller lemma spread (`tau_off` 2.5 / 1.9 against 3.41), which reads low-scoring
+  children's real tokens as false. So where speech of this kind exists, the table is too
+  low below about 400 known and roughly right (within about 25%) above 500. The real
+  fit's values (`tau_off` 3.4, `alpha_f` 0.37) do not look like these fits', which is
+  weak evidence that stray tokens at this rate are not in the data; the hand check
+  (the fit credits fewer real tokens than coders, most at low scores) points the same
+  way as the simulation's error.
+- **The learnable fraction from the better mode (`tb26_learn_init`): the chains did not
+  stay.** Started from `tb25_s1` draws with l0 6 and l1 0.1 (log densities -50,395 to
+  -50,635), all four went to l0 -1.30 (-1.62 to -0.92), l1 1.02 (0.89 to 1.18), lp about
+  -50,590 to -50,604: the place found before from other starts (tb24, tb25 fraction run).
+  So the low fraction is not a product of where the chains begin, and the 2026-12-18
+  reading (a local mode) is not supported by this test. Its table: 153 / 245 / 394 /
+  529 / 673 / 851 / 971 / 1,149 / 1,384 against the no-fraction 78 / 144 / 281 / 438 /
+  645 / 967 / 1,242 / 1,756 / 2,784: twice as high at 50, equal near 400, 12% lower at
+  500, 22% lower at 550, half at 630. Learnable share by frequency band at the medians:
+  0.89 / 0.68 / 0.43 / 0.19 / 0.07 (ranks to 500 / 1,000 / 2,000 / 3,500 / beyond).
+  - Not settled by this: `alpha_f`, `b` and `alpha_r` have rhat 1.11 to 1.12 (one chain
+    apart; the tables agree to 4% across chains); log density is not a comparison of the
+    two models; and a chain leaving a start does not show the model is right. **The test
+    that would: fit the fraction model to the `tb26_rec` simulations, where every lemma
+    is learnable.** If it finds l0 near -1.3 there too, the low fraction is something the
+    model does to any data of this shape; if it finds l0 high, the real data are asking
+    for it.
+  - For the survey: per parent the two fits expect 42 against 35 ticks of 150 at 550
+    known, and in the two rare bands (25 families, 70 words) 272 against 141 ticks at
+    550, 149 against 108 at 450. The rare bands separate them for the more advanced
+    children.
+- **Where the table stands.** `results/vocab_table.csv` is the no-fraction fit. Between
+  the two real-data fits the off-form count differs by a factor of 2 at 50 known and by
+  22% at 550, more than the table's own band at the low end. The table is provisional
+  until the fraction question is settled.

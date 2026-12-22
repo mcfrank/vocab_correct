@@ -39,9 +39,12 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
 - **Open**:
   - The posterior has two modes; they differ in the spread of the false tokens, and the
     infant months alone sit between them (`scripts/39`).
-  - Recovery at the fitted values, a simulation in which children also say words they do
-    not know, and the learnable-fraction fit started in the better mode are running
-    (`sherlock/submit_tb26.sh`).
+  - Batch `tb26` (2026-12-22): the fit recovers its own table from simulated data (within
+    about 10%, inside its band). If children also say words they do not know, the table
+    comes out far too low below about 400 lemmas known, with no warning. A model in which
+    some rare words cannot yet be learned settles on a low learnable share from any start
+    and halves the top of the table; whether that is the data or the model is the next
+    test.
   - Rare words (beyond frequency rank 2,000 off the form) are untested by any parent
     report. Planned: a one-time survey of rare words with current BabyView families.
 
