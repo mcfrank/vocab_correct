@@ -2756,3 +2756,8 @@ in `fits/lemma_tb26/` (git-ignored); `results/recovery_lemma_tb26_{rec,echo}.csv
   the two real-data fits the off-form count differs by a factor of 2 at 50 known and by
   22% at 550, more than the table's own band at the low end. The table is provisional
   until the fraction question is settled.
+- **Submitted (Mike: yes), `tb27_rec_learn`** (`sherlock/submit_tb27.sh`; jobs 56729118,
+  56729121): the fraction model on the two `tb26_rec` simulations (every lemma learnable),
+  each chain started from a draw of the no-fraction fit of the same data with l0 6 and
+  l1 0.1, as `tb26_learn_init` was on the real data. Read: l0 and l1, and the table against
+  the simulations' truth.
