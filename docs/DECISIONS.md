@@ -2796,3 +2796,52 @@ agree. Summaries in `fits/lemma_tb27/` (git-ignored); `results/recovery_lemma_tb
   real-token use grows with rarity, at a size taken from the home-rate estimates, and fit
   the fraction model. If l0 goes low there, uneven use of rare words is enough to explain
   it; if not, that explanation is out. Needs a small change to the simulator, with a test.
+
+## 2026-12-24 — The model misses bursts of repeats; tb28 tests what they do (Mike: "Build and submit")
+
+Drafted with Claude Opus 5.6; not yet reviewed by a human.
+
+- **What was planned and why it changed.** The plan was real tokens spread more unevenly over
+  children for rarer words, by as much as adult use differs between homes. Before
+  submitting, simulated counts were compared with the children's (single-child homes,
+  months 17 to the last CDI, off-form). With that change, at either of two sizes, they
+  were the same as without it, so the run could only have repeated tb27. Not run, and the
+  code for it not kept.
+- **The comparison shows a misfit of the model itself** (`scripts/41_burst_size.R`,
+  `results/burst_size.csv`; means of 6 simulated data sets at the `tb25_s1` medians):
+
+  | off-form frequency rank | 0-500 | 500-1,000 | 1,000-2,000 | 2,000-3,500 | 3,500+ |
+  |---|---|---|---|---|---|
+  | child-word pairs said, real / simulated | 2,085 / 2,154 | 1,031 / 965 | 1,077 / 918 | 610 / 490 | 254 / 177 |
+  | tokens, real / simulated | 31,080 / 47,848 | 5,165 / 2,699 | 3,638 / 1,748 | 1,879 / 661 | 572 / 205 |
+  | share of pairs said once | .28 / .30 | .38 / .53 | .48 / .68 | .53 / .81 | .59 / .89 |
+  | said twice: both in one month | .38 / .17 | .49 / .13 | .52 / .12 | .61 / .13 | .67 / .12 |
+
+  Children say rare words in bursts: several times in a month and then not again. The model
+  takes every token as separate evidence at a steady rate. The low-fraction fit's
+  simulations miss the first three rows in the same way (checked by hand, not in the csv).
+- **Correction to the entry above**: it said the fraction absorbs rare words leaving *fewer*
+  tokens than the model expects. They leave more pairs and nearly three times the tokens.
+  What could push the fraction down is the clustering: a steady model of words said two or
+  three times each has to give known rare words a high rate, and then silence on the
+  others reads as "not learnable". A conjecture; tb28 tests it.
+- **Simulator**: `par$burst`, `par$burst_false` (`r_bursts()`; 1, the default, is the old
+  output draw for draw): tokens come in episodes of 1 + geometric tokens, same mean count.
+- **Size, from the children's counts**: 2 real and 1.2 false tokens per episode, b 0.5 (fit:
+  0.95), r0 -1.625 (fit: -2.03). Best of a 16-setting grid on the 20 numbers above; rms log
+  ratio 0.14 against 0.83 at the fit. **Every word is learnable in it**, so the counts do not
+  need unlearnable words; they do not exclude them either. b and r0 moved with the bursts, so
+  tb28 differs from tb26/tb27 in all of these. Not matched: heavy use of the most frequent
+  words (simulated children say them too much), and repeats among the 500 most frequent
+  off-form words are a little too bursty.
+- **Submitted, tb28** (`sherlock/submit_tb28.sh`, code copy `~/vocab-correct-tb28` at 1790c09),
+  two seeds, same true table as tb26/tb27:
+  - `tb28_burst` (56955024, 56955029): the no-fraction model. Added to what Mike approved,
+    because the current table comes from this model and it has now been shown to miss the
+    bursts. Read: the table against the truth.
+  - `tb28_burst_learn` (56955027, 56955034; each waits for its pair): the fraction model,
+    started from those draws with l0 6, l1 0.1. Read: l0, l1, table. Near -1.3: bursts
+    alone can produce the real data's low fraction. High as in tb27: they do not, at
+    this size.
+- If the tables come out biased, the model needs bursts (for example counting episodes or
+  months with a word instead of tokens) before the table can be called final.

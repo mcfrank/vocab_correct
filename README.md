@@ -45,8 +45,11 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
     some rare words cannot yet be learned settles on a low learnable share from any start
     and halves the top of the table.
   - Batch `tb27` (2026-12-24): on simulated data where every word is learnable that model
-    keeps the share high, so the low share comes from the real data. Whether rare words
-    are unlearnable or only used unevenly (or lost in transcription) is not settled.
+    keeps the share high, so the low share comes from the real data. Whether that
+    means unlearnable words is not settled.
+  - Children say rare words in bursts, which the model does not have: its own simulations
+    have too few repeats, by a wide margin (`scripts/41`). Batch `tb28` (running) asks what
+    that does to the table and to the learnable share.
   - Rare words (beyond frequency rank 2,000 off the form) are untested by any parent
     report. Planned: a one-time survey of rare words with current BabyView families.
 
@@ -90,7 +93,8 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
 | `scripts/34_teds_threes.R` | off-form difficulties against the TEDS age-3 checklist |
 | `scripts/36`–`38` | CDI-III / CDI-IIIR: what the lists cover, and the norming sample against the fit (word lists are read from a web-cdi checkout and not copied here) |
 | `scripts/39_infant_false_tokens.R` | the false tokens' spread from the infant months alone |
-| `sherlock/submit_tb26.sh`, `submit_tb27.sh` | the current batches of fits on Sherlock |
+| `scripts/41_burst_size.R` | the fit's simulated counts against the children's; the size of bursts that matches them |
+| `sherlock/submit_tb26.sh`–`submit_tb28.sh` | the current batches of fits on Sherlock |
 | `scripts/bv_cdi_items.R` | local; webCDI export to a long item file (no demographics) |
 | `scripts/bv_build_tokens.py` | runs on ccn2; token table and pseudonymised CDI items |
 | `scripts/export_babyview_counts.py` | runs on ccn2; writes aggregate lemma counts |
