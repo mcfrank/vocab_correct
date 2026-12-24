@@ -2761,3 +2761,38 @@ in `fits/lemma_tb26/` (git-ignored); `results/recovery_lemma_tb26_{rec,echo}.csv
   each chain started from a draw of the no-fraction fit of the same data with l0 6 and
   l1 0.1, as `tb26_learn_init` was on the real data. Read: l0 and l1, and the table against
   the simulations' truth.
+
+## 2026-12-24 — tb27: the fraction model does not invent a low fraction
+
+Drafted with Claude Opus 5.6; not yet reviewed by a human. Both jobs completed on
+2026-12-22 (5.2 h each), no divergences or tree-depth hits, max rhat 1.007 / 1.011, chains
+agree. Summaries in `fits/lemma_tb27/` (git-ignored); `results/recovery_lemma_tb27_rec_learn.csv`.
+
+- **On data where every off-form lemma is learnable, the fraction stays high.** l0 2.24
+  (0.73 to 5.05) and 2.54 (0.68 to 5.13), against -1.30 (-1.62 to -0.92) on the real data;
+  prior N(3, 1.5). The simulations' posteriors for l0 are close to the prior (they say
+  "not low", not how high), and the real one is far outside both. Learnable share by band
+  (ranks to 500 / 1,000 / 2,000 / 3,500 / beyond) at the medians: 1.00 / 0.99 / 0.97 / 0.87 /
+  0.59 and 0.99 / 0.98 / 0.96 / 0.92 / 0.83, against 0.89 / 0.68 / 0.43 / 0.19 / 0.07 on the
+  real data. The start was the same kind (no-fraction draws, l0 6, l1 0.1).
+- **What the fraction costs when it is not needed**: up to 12% at the very top. Median over
+  truth at 50 / 300 / 550 / 630: 1.13 / 1.04 / 0.96 / 0.88 and 0.91 / 0.89 / 0.87 / 0.86 (the
+  no-fraction fits: 1.12 / 1.07 / 1.03 / 1.00 and 0.87 / 0.89 / 0.90 / 0.93). The band misses
+  the truth from 550 in the second. On the real data the fraction lowers the table by 22% at
+  550 and 50% at 630, against 3-7% and 7-12% here.
+- **Reading.** The low fraction on the real data is neither the starting point (tb26) nor
+  something the model does to any data of this shape. The local-mode reading of 2026-12-18
+  is dropped: the real data differ from the no-fraction model's own simulations in a way
+  the fraction absorbs. **It does not follow that rare words are unlearnable.** Any reason
+  for rare lemmas to leave fewer tokens than the no-fraction model expects would look the
+  same: rare words used in bursts or by few homes (the home rates vary more for rarer
+  words, 2026-12-18), rare words lost in transcription, a real-token spread that grows with
+  rarity (`alpha_r` is one number here). Earlier notes said "if l0 stays high here, the real
+  data are asking for the low fraction"; that is right only in this wider sense.
+- **The table** is unchanged and still provisional; the no-fraction fit is no longer the
+  safer of the two by default. The two agree within 20% from 300 to 500 known and disagree
+  below and above.
+- **Next (not submitted, for Mike)**: simulate all-learnable data in which the spread of
+  real-token use grows with rarity, at a size taken from the home-rate estimates, and fit
+  the fraction model. If l0 goes low there, uneven use of rare words is enough to explain
+  it; if not, that explanation is out. Needs a small change to the simulator, with a test.

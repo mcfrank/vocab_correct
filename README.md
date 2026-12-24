@@ -13,7 +13,7 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
 
 ## Status
 
-*As of 2026-12-21. `docs/DECISIONS.md` is the full record, newest entries last.*
+*As of 2026-12-24. `docs/DECISIONS.md` is the full record, newest entries last.*
 
 - **The table**: `results/vocab_table.csv`, by raw Words & Sentences score: the on-form
   lemmas ticked, the off-form lemmas a parent would tick if asked, and their total, with
@@ -43,8 +43,10 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
     about 10%, inside its band). If children also say words they do not know, the table
     comes out far too low below about 400 lemmas known, with no warning. A model in which
     some rare words cannot yet be learned settles on a low learnable share from any start
-    and halves the top of the table; whether that is the data or the model is the next
-    test.
+    and halves the top of the table.
+  - Batch `tb27` (2026-12-24): on simulated data where every word is learnable that model
+    keeps the share high, so the low share comes from the real data. Whether rare words
+    are unlearnable or only used unevenly (or lost in transcription) is not settled.
   - Rare words (beyond frequency rank 2,000 off the form) are untested by any parent
     report. Planned: a one-time survey of rare words with current BabyView families.
 
@@ -88,7 +90,7 @@ Start with `docs/HANDOFF_vocab_estimator.md` (background) and `docs/DECISIONS.md
 | `scripts/34_teds_threes.R` | off-form difficulties against the TEDS age-3 checklist |
 | `scripts/36`–`38` | CDI-III / CDI-IIIR: what the lists cover, and the norming sample against the fit (word lists are read from a web-cdi checkout and not copied here) |
 | `scripts/39_infant_false_tokens.R` | the false tokens' spread from the infant months alone |
-| `sherlock/submit_tb26.sh` | the current batch of fits on Sherlock |
+| `sherlock/submit_tb26.sh`, `submit_tb27.sh` | the current batches of fits on Sherlock |
 | `scripts/bv_cdi_items.R` | local; webCDI export to a long item file (no demographics) |
 | `scripts/bv_build_tokens.py` | runs on ccn2; token table and pseudonymised CDI items |
 | `scripts/export_babyview_counts.py` | runs on ccn2; writes aggregate lemma counts |
