@@ -2790,7 +2790,7 @@ agree. Summaries in `fits/lemma_tb27/` (git-ignored); `results/recovery_lemma_tb
   rarity (`alpha_r` is one number here). Earlier notes said "if l0 stays high here, the real
   data are asking for the low fraction"; that is right only in this wider sense.
 - **The table** is unchanged and still provisional; the no-fraction fit is no longer the
-  safer of the two by default. The two agree within 20% from 300 to 500 known and disagree
+  safer of the two by default. The two agree within about 21% from 300 to 500 known and disagree
   below and above.
 - **Next (not submitted, for Mike)**: simulate all-learnable data in which the spread of
   real-token use grows with rarity, at a size taken from the home-rate estimates, and fit
