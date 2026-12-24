@@ -52,7 +52,9 @@
 # into the child-labelled counts: "n_s50,n_s80" is the tokens a checker accepted.
 # LEMMA_SIM_FROM (simulated data): a fit summary; the simulation's parameters and children
 # are that fit's posterior medians (sim_params_from_fit()), set before the LEMMA_SIM_*
-# values above, and LEMMA_KIDS then picks the children of the design. LEMMA_SIM_ECHO (0):
+# values above, and LEMMA_KIDS then picks the children of the design. LEMMA_SIM_BURST
+# ("real,false"): mean tokens per episode (par$burst, par$burst_false). LEMMA_SIM_B,
+# LEMMA_SIM_R0: the real tokens' frequency exponent and log rate. LEMMA_SIM_ECHO (0):
 # tokens of any lemma, known or not, per adult token after the infant months.
 # LEMMA_INIT_FROM: a directory of another fit's sampler CSVs; each chain starts from one of
 # its post-warmup draws (chains LEMMA_INIT_CHAINS, default all), for every parameter the
@@ -134,6 +136,15 @@ if (what == "sim") {
     cat("simulated predictor coefficients:", par$g_off, "\n")
   }
   if (nzchar(Sys.getenv("LEMMA_SIM_ALPHA"))) par$alpha <- as.numeric(Sys.getenv("LEMMA_SIM_ALPHA"))
+  if (nzchar(Sys.getenv("LEMMA_SIM_B"))) par$b <- as.numeric(Sys.getenv("LEMMA_SIM_B"))
+  if (nzchar(Sys.getenv("LEMMA_SIM_R0"))) par$r0 <- as.numeric(Sys.getenv("LEMMA_SIM_R0"))
+  if (nzchar(Sys.getenv("LEMMA_SIM_BURST"))) {
+    x <- as.numeric(strsplit(Sys.getenv("LEMMA_SIM_BURST"), ",")[[1]])
+    stopifnot(length(x) == 2, x >= 1)
+    par$burst <- x[1]; par$burst_false <- x[2]
+  }
+  cat("simulated real tokens: b", par$b, " r0", par$r0, " tokens per episode: real", par$burst,
+      " false", par$burst_false, "\n")
   if (nzchar(Sys.getenv("LEMMA_SIM_ALPHA_F"))) par$alpha_f <- as.numeric(Sys.getenv("LEMMA_SIM_ALPHA_F"))
   if (Sys.getenv("LEMMA_SIM_INFANT_REAL") == "0") par$infant_real <- FALSE
   if (nzchar(Sys.getenv("LEMMA_SIM_MISS"))) {

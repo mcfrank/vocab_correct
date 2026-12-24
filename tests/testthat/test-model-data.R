@@ -256,6 +256,16 @@ test_that("simulate_rates spreads the false tokens only when asked", {
   expect_gt(cv(1), 0.6)        # a gamma multiplier with shape 1 has cv 1
 })
 
+test_that("bursts keep the mean count and make repeats", {
+  set.seed(1); a <- r_bursts(rep(0.3, 10), 1)
+  set.seed(1); expect_identical(a, stats::rpois(10, 0.3))   # no burst: the same draws as before
+  set.seed(2); n <- r_bursts(rep(0.3, 2e5), 3)
+  expect_equal(mean(n), 0.3, tolerance = 0.03)
+  expect_equal(mean(n == 0), exp(-0.1), tolerance = 0.01)   # episodes at rate 0.3 / 3
+  expect_equal(mean(n[n > 0]), 0.3 / (1 - exp(-0.1)), tolerance = 0.03)
+  expect_equal(r_bursts(c(0, 0), 3), c(0, 0))
+})
+
 test_that("simulate_rates can drop the real tokens of the infant months", {
   des <- list(other = data.frame(child_id = rep(sprintf("c%02d", 1:30), each = 2),
                                  age_month = rep(c(9, 24), 30), n_tokens = 2e5),

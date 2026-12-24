@@ -156,6 +156,8 @@ sim_params_rates <- function() {
     c_real = c(0, -0.2, 0.2, 0), b = 0.95,
     alpha = 0.6,                            # gamma shape of a child's taste for a word (real tokens)
     alpha_f = Inf,                          # gamma shape of the false-token spread (Inf: Poisson)
+    burst = 1, burst_false = 1,             # mean tokens per episode of real and of false
+                                            #   tokens; 1: every token on its own (the model)
     infant_real = TRUE,                     # FALSE: no real tokens in the infant months
     e0 = 0.01, e1 = 0.05, adult_sd = 0.7, p0 = 1e-4,
     rho = 0,                                # CDI misses e1 exp(-rho x months since onset)
@@ -206,6 +208,14 @@ sim_params_from_fit <- function(s, par = sim_params_rates()) {
   par
 }
 
+#' Token counts with mean `mu`, in episodes of `burst` tokens on average (1: Poisson).
+r_bursts <- function(mu, burst = 1) {
+  n <- stats::rpois(length(mu), mu / burst)
+  k <- n > 0                                # rnbinom gives NA at size 0
+  if (burst > 1) n[k] <- n[k] + stats::rnbinom(sum(k), size = n[k], prob = 1 / burst)
+  n
+}
+
 #' Simulate paired data under the rate-based process.
 #'
 #' @param design list with `other` (child_id, age_month, n_tokens: other speakers' lexicon
@@ -213,6 +223,10 @@ sim_params_from_fit <- function(s, par = sim_params_rates()) {
 #' Real tokens of a (child, lemma) pair carry a gamma multiplier with shape `par$alpha`,
 #' the same in every month. With a finite `par$alpha_f`, false tokens carry one too:
 #' one draw for the infant months (up to `null_max_age`) and another for later months.
+#' With `par$burst` above 1 real tokens come in episodes of 1 + geometric tokens, `burst` on
+#' average, at a rate lower by that factor: the same expected tokens, said in fewer
+#' months and by fewer children. `par$burst_false` is the same for false tokens. The model
+#' has neither.
 #' With `par$infant_real = FALSE` the real tokens of the infant months are dropped after
 #' they are drawn, so every other count is the same as with the default.
 #' With any `par$m_miss` above 0, each child's parent persistently misses some lemmas (no at
@@ -303,8 +317,8 @@ simulate_rates <- function(design, lexm, par = sim_params_rates(), seed = 1, nul
       age <- om$age_month[r]; t6 <- (age - 24) / 6
       expo <- om$n_tokens[r] * pA
       fw <- false_w[, if (age <= null_max_age) 1 else 2]
-      n_false <- stats::rpois(W, expo * exp(par$f0 + par$f1 * t6 + u + h_w) * fw)
-      n_real <- stats::rpois(W, expo * exp(par$r0 + par$r1 * t6 + v) * real_w * known_at(age))
+      n_false <- r_bursts(expo * exp(par$f0 + par$f1 * t6 + u + h_w) * fw, par$burst_false)
+      n_real <- r_bursts(expo * exp(par$r0 + par$r1 * t6 + v) * real_w * known_at(age), par$burst)
       if (!par$infant_real && age <= null_max_age) n_real[] <- 0L
       n <- n_false + n_real
       if (isTRUE(par$echo > 0) && age > null_max_age) n <- n + stats::rpois(W, expo * par$echo)
